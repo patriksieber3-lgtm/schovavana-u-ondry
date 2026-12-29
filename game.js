@@ -650,6 +650,7 @@
   function syncResponsiveControls() {
     if (!state) return;
     const mobile = isMobileLayout();
+    touchControls.classList.toggle('hidden', !mobile);
     touchControls.classList.toggle('visible', mobile);
   }
 
