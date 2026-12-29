@@ -332,18 +332,25 @@
 
   function isInsidePen(s) {
     return (
-      s.x > PEN_BOUNDS.x + 14 &&
-      s.x < PEN_BOUNDS.x + PEN_BOUNDS.w - 14 &&
-      s.y > PEN_BOUNDS.y + 14 &&
-      s.y < PEN_BOUNDS.y + PEN_BOUNDS.h - 14
+      s.x > PEN_BOUNDS.x + 12 &&
+      s.x < PEN_BOUNDS.x + PEN_BOUNDS.w - 12 &&
+      s.y > PEN_BOUNDS.y + 12 &&
+      s.y < PEN_BOUNDS.y + PEN_BOUNDS.h - 4
     );
   }
 
+  function randomPenSpot() {
+    return {
+      x: PEN_BOUNDS.x + 36 + Math.random() * (PEN_BOUNDS.w - 72),
+      y: PEN_BOUNDS.y + 36 + Math.random() * (PEN_BOUNDS.h - 80),
+    };
+  }
+
   function getSheepHomeWaypoint(s) {
-    if (s.x > 460) return { x: 430, y: 452 };
-    if (s.y > 292) {
-      if (s.x < 148 || s.x > 228) return { x: 188, y: 312 };
-      return { x: 188, y: 245 };
+    if (s.x > 460) return { x: 425, y: 452 };
+    if (s.y > 286) {
+      if (s.x < 156 || s.x > 220) return { x: 188, y: 308 };
+      return { x: 188, y: 230 };
     }
     return { x: 188, y: 170 };
   }
@@ -355,19 +362,20 @@
   function triggerSheepEscape() {
     state.sheepWaveCount += 1;
     const targets = [
-      { x: 350, y: 580 },
-      { x: 560, y: 440 },
-      { x: 280, y: 660 },
+      { x: 340, y: 570 },
+      { x: 540, y: 445 },
+      { x: 270, y: 650 },
     ];
     state.sheep.forEach((s, i) => {
       s.escaped = true;
+      s.returning = false;
       s.x = 185 + (i - 1) * 24;
       s.y = 305 + i * 16;
-      s.targetX = targets[i].x + (Math.random() - 0.5) * 60;
-      s.targetY = targets[i].y + (Math.random() - 0.5) * 60;
+      s.targetX = targets[i].x + (Math.random() - 0.5) * 50;
+      s.targetY = targets[i].y + (Math.random() - 0.5) * 50;
     });
     window.SoundFX.baa();
-    addBubble('patrik', 'Jejda! Ovečky zase zdrhly z ohrady! Musím je zahnat!', 4.2, '#fef08a');
+    addBubble('patrik', 'Jejda! Ovečky zdrhly z ohrady! Přepni na mě a zažeň je!', 4.2, '#fef08a');
     updateHUD(true);
   }
 
@@ -482,12 +490,11 @@
     if (!action) {
       if (p.id === 'patrik' && countEscapedSheep() > 0) {
         window.SoundFX.whistle();
-        addBubble('patrik', 'Fííí! Ovečky, pojďte k ohradě!', 2.2);
+        addBubble('patrik', 'Fííí! Ovečky, všechny zpátky do ohrady!', 2.4, '#dcfce7');
         state.sheep.forEach((s) => {
           if (s.escaped) {
-            const wp = getSheepHomeWaypoint(s);
-            s.targetX = wp.x;
-            s.targetY = wp.y;
+            s.returning = true;
+            spawnParticles(s.x, s.y - 8, '#86efac', 6);
           }
         });
         return;
@@ -521,17 +528,13 @@
       window.SoundFX.whistle();
       let pushed = 0;
       state.sheep.forEach((s) => {
-        if (s.escaped && dist(p, s) < 190) {
-          const wp = getSheepHomeWaypoint(s);
-          s.targetX = wp.x;
-          s.targetY = wp.y;
-          const ang = Math.atan2(wp.y - s.y, wp.x - s.x);
-          s.vx = Math.cos(ang) * 175;
-          s.vy = Math.sin(ang) * 175;
+        if (s.escaped && dist(p, s) < 280) {
+          s.returning = true;
+          spawnParticles(s.x, s.y - 8, '#86efac', 8);
           pushed++;
         }
       });
-      if (pushed > 0) addBubble('patrik', 'Kšá, zpátky do ohrady, holky!', 2.2, '#dcfce7');
+      if (pushed > 0) addBubble('patrik', 'Kšá, zpátky do ohrady, holky!', 2.3, '#dcfce7');
     } else if (action.type === 'fuse') {
       state.lightsOff = false;
       state.stats.fusesFixed += 1;
@@ -882,7 +885,8 @@
     // Ovečky
     if (!state.won && !modalOpen && state.elapsed >= state.nextSheepEscapeAt && countEscapedSheep() === 0) {
       triggerSheepEscape();
-      state.nextSheepEscapeAt = state.elapsed + 42;
+      // Další útěk se naplánuje až POTÉ, co se všechny vrátí zpět do ohrady
+      state.nextSheepEscapeAt = Infinity;
     }
 
     const patrik = state.chars.patrik;
@@ -891,11 +895,17 @@
 
     state.sheep.forEach((s) => {
       if (s.escaped) {
-        if (dist(patrik, s) < 115) {
+        if (!s.returning && dist(patrik, s) < 125) {
+          s.returning = true;
+          window.SoundFX.baa();
+          spawnParticles(s.x, s.y - 8, '#86efac', 6);
+        }
+
+        if (s.returning) {
           const wp = getSheepHomeWaypoint(s);
           const ang = Math.atan2(wp.y - s.y, wp.x - s.x);
-          s.vx = Math.cos(ang) * 150;
-          s.vy = Math.sin(ang) * 150;
+          s.vx = Math.cos(ang) * 185;
+          s.vy = Math.sin(ang) * 185;
         } else {
           const dx = s.targetX - s.x;
           const dy = s.targetY - s.y;
@@ -904,8 +914,8 @@
             s.targetX = 180 + Math.random() * 440;
             s.targetY = 330 + Math.random() * 380;
           } else {
-            s.vx = (dx / d) * 62;
-            s.vy = (dy / d) * 62;
+            s.vx = (dx / d) * 58;
+            s.vy = (dy / d) * 58;
           }
         }
         s.x += s.vx * dt;
@@ -917,34 +927,45 @@
 
         if (isInsidePen(s)) {
           s.escaped = false;
+          s.returning = false;
           s.vx = 0;
           s.vy = 0;
+          const spot = randomPenSpot();
+          s.targetX = spot.x;
+          s.targetY = spot.y;
           state.stats.sheepHerded += 1;
           newlyReturned += 1;
           window.SoundFX.pickup();
-          spawnParticles(s.x, s.y, '#f8fafc', 10);
+          spawnParticles(s.x, s.y, '#f8fafc', 12);
         }
       } else {
+        // Poklidná pastva bezpečně uvnitř ohrady
         const dx = s.targetX - s.x;
         const dy = s.targetY - s.y;
         const d = Math.hypot(dx, dy);
         if (d < 10) {
-          s.targetX = PEN_BOUNDS.x + 30 + Math.random() * (PEN_BOUNDS.w - 60);
-          s.targetY = PEN_BOUNDS.y + 30 + Math.random() * (PEN_BOUNDS.h - 60);
+          const spot = randomPenSpot();
+          s.targetX = spot.x;
+          s.targetY = spot.y;
         } else {
           s.vx = (dx / d) * 20;
           s.vy = (dy / d) * 20;
           s.x += s.vx * dt;
           s.y += s.vy * dt;
         }
+        // Nikdy nevylezou samy skrz plot zpět ven
+        s.x = Math.max(PEN_BOUNDS.x + 26, Math.min(PEN_BOUNDS.x + PEN_BOUNDS.w - 26, s.x));
+        s.y = Math.max(PEN_BOUNDS.y + 26, Math.min(PEN_BOUNDS.y + PEN_BOUNDS.h - 26, s.y));
       }
     });
 
     if (newlyReturned > 0 && countEscapedSheep() === 0) {
+      // Po návratu všech oveček mají hráči minimálně 75 sekund klid
+      state.nextSheepEscapeAt = state.elapsed + 75;
       if (!state.sheepKeyDropped) {
         state.sheepKeyDropped = true;
         state.items.key.visible = true;
-        addBubble('patrik', 'Všechny ovečky zpátky! V ohradě se leskne klíč od sklepa!', 4.2, '#a7f3d0');
+        addBubble('patrik', 'Všechny ovečky zpátky! V ohradě se leskne klíč od sklepa!', 4.4, '#a7f3d0');
       } else {
         addBubble('patrik', PATRIK_LINES[3], 2.8, '#dcfce7');
       }

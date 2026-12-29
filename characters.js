@@ -632,12 +632,13 @@ window.CartoonArt = (() => {
     if (escaped) {
       ctx.save();
       ctx.font = '700 11px sans-serif';
-      ctx.fillStyle = '#fef08a';
-      ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = sheep.returning ? '#86efac' : '#fef08a';
+      ctx.strokeStyle = 'rgba(0,0,0,0.7)';
       ctx.lineWidth = 3;
-      const txt = 'Béé!';
-      ctx.strokeText(txt, x - 11, y - 18 - hop);
-      ctx.fillText(txt, x - 11, y - 18 - hop);
+      const txt = sheep.returning ? '✓ Domů!' : 'Béé!';
+      ctx.strokeText(txt, x, y - 18 - hop);
+      ctx.fillText(txt, x, y - 18 - hop);
       ctx.restore();
     }
   }
