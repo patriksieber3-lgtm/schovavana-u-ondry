@@ -17,6 +17,15 @@ window.SoundFX = (() => {
     return ctx;
   }
 
+  function unlock() {
+    if (muted) return;
+    const audio = ensureContext();
+    if (!audio) return;
+    if (audio.state === 'suspended') {
+      audio.resume().catch(() => {});
+    }
+  }
+
   function tone(freq, duration, type = 'sine', gainVal = 0.08, endFreq = null, delay = 0) {
     const audio = ensureContext();
     if (!audio) return;
@@ -38,6 +47,7 @@ window.SoundFX = (() => {
   }
 
   return {
+    unlock,
     isMuted() {
       return muted;
     },

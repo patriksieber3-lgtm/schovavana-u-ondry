@@ -2,7 +2,12 @@
 <html lang="cs">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e2430" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231e2430'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23f59e0b'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='28'%3E%F0%9F%94%90%3C/text%3E%3C/svg%3E" />
   <title>Schovávaná u Ondry: Tajemství sklepa</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -10,7 +15,7 @@
   <div id="app">
     <canvas id="gameCanvas"></canvas>
 
-    <!-- Horní lišta HUD -->
+    <!-- Horní lišta HUD (vždy jednořádková, bez překryvů) -->
     <header id="hud-top" class="hidden">
       <div class="hud-left">
         <div class="pill timer-pill" title="Čas hry">
@@ -18,23 +23,28 @@
           <span id="timerDisplay">00:00</span>
         </div>
         <div class="pill room-pill" id="roomName">Zahrada</div>
-        <div class="pill alert-pill hidden" id="sheepAlert">🐑 Ovečky utekly! (Přepni na Patrika)</div>
-        <div class="pill dark-pill hidden" id="darkAlert">💡 Ondra shodil pojistky!</div>
       </div>
 
       <div class="hud-right">
         <div class="inventory-bar" id="inventoryBar" aria-label="Inventář"></div>
-        <button class="icon-btn" id="hintToggleBtn" title="Zapnout/vypnout šipku nápovědy">🧭</button>
-        <button class="icon-btn" id="soundToggleBtn" title="Zvuk (M)">🔊</button>
-        <button class="icon-btn" id="helpBtn" title="Úkoly a ovládání">?</button>
+        <button class="icon-btn" id="questToggleBtn" title="Úkoly" aria-label="Zobrazit úkoly">📋</button>
+        <button class="icon-btn" id="hintToggleBtn" title="Šipka nápovědy" aria-label="Šipka nápovědy">🧭</button>
+        <button class="icon-btn" id="soundToggleBtn" title="Zvuk (M)" aria-label="Zvuk">🔊</button>
+        <button class="icon-btn" id="helpBtn" title="Nápověda" aria-label="Nápověda">?</button>
       </div>
     </header>
 
-    <!-- Panel úkolů (vpravo nahoře) -->
+    <!-- Samostatný řádek pro upozornění (neposouvá tlačítka v horní liště) -->
+    <div id="alertBannerRow" class="hidden" aria-live="polite">
+      <div class="pill alert-pill hidden" id="sheepAlert">🐑 Ovečky utekly! Přepni na Patrika</div>
+      <div class="pill dark-pill hidden" id="darkAlert">💡 Ondra shodil pojistky!</div>
+    </div>
+
+    <!-- Panel úkolů (na mobilu výchozí sbalený pod tlačítkem 📋) -->
     <aside id="questPanel" class="hidden">
       <div class="quest-header">
         <span>📋 Úkoly schovávané</span>
-        <button id="questCollapseBtn" class="tiny-btn" aria-label="Sbalit úkoly">▾</button>
+        <button id="questCollapseBtn" class="tiny-btn" aria-label="Zavřít úkoly">✕</button>
       </div>
       <ul id="questList"></ul>
     </aside>
@@ -42,7 +52,7 @@
     <!-- Spodní lišta postav -->
     <footer id="hud-bottom" class="hidden">
       <div class="char-switcher" id="charSwitcher">
-        <button class="char-card active" data-char="tomas">
+        <button class="char-card active" data-char="tomas" aria-label="Přepnout na Tomáše">
           <span class="key-badge">1</span>
           <canvas class="portrait-canvas" data-portrait="tomas" width="56" height="56"></canvas>
           <div class="char-info">
@@ -51,7 +61,7 @@
           </div>
         </button>
 
-        <button class="char-card" data-char="klara">
+        <button class="char-card" data-char="klara" aria-label="Přepnout na Kláru">
           <span class="key-badge">2</span>
           <canvas class="portrait-canvas" data-portrait="klara" width="56" height="56"></canvas>
           <div class="char-info">
@@ -60,7 +70,7 @@
           </div>
         </button>
 
-        <button class="char-card" data-char="patrik">
+        <button class="char-card" data-char="patrik" aria-label="Přepnout na Patrika">
           <span class="key-badge">3</span>
           <canvas class="portrait-canvas" data-portrait="patrik" width="56" height="56"></canvas>
           <div class="char-info">
@@ -78,57 +88,63 @@
       </div>
     </footer>
 
-    <!-- Mobilní dotykové ovládání -->
+    <!-- Mobilní dotykové ovládání s kontextovým štítkem akce -->
     <div id="touchControls" class="hidden">
-      <div id="joystickZone">
+      <div id="joystickZone" aria-label="Směrový ovladač">
         <div id="joystickBase">
           <div id="joystickKnob"></div>
         </div>
       </div>
-      <button id="touchActionBtn" class="touch-action-btn">AKCE</button>
+      <div class="touch-action-wrap">
+        <div id="mobileActionLabel" class="mobile-action-label hidden">Prozkoumej okolí</div>
+        <button id="touchActionBtn" class="touch-action-btn" aria-label="Provést akci">AKCE</button>
+      </div>
     </div>
 
     <!-- Úvodní obrazovka -->
     <div id="startOverlay" class="overlay">
       <div class="modal-card start-card">
-        <div class="badge-tag">Velká domácí schovávaná</div>
-        <h1>Schovávaná u Ondry</h1>
-        <p class="subtitle">
-          Parta se domluvila na legendární únikové schovávané! Kamarádka Anička se dobrovolně
-          schovala v Ondrově sklepě a čeká, jestli ji najdete. Ondra má na starost překážky –
-          a po celém domě má klasicky <strong>kočky a pořádný bordel</strong>.
-        </p>
+        <div class="modal-body-scroll">
+          <div class="badge-tag">Velká domácí schovávaná</div>
+          <h1>Schovávaná u Ondry</h1>
+          <p class="subtitle">
+            Kamarádka Anička se dobrovolně schovala v Ondrově sklepě. Najděte ji! Ondra klade
+            překážky a po celém domě má <strong>kočky a pořádný bordel</strong>.
+          </p>
 
-        <div class="cast-grid">
-          <div class="cast-item">
-            <canvas class="portrait-canvas" data-portrait="tomas" width="68" height="68"></canvas>
-            <strong>Tomáš</strong>
-            <span>Odsouvá těžký bordel. Ondrovi občas pomůže, ale nahlas ho odsuzuje.</span>
+          <div class="cast-grid">
+            <div class="cast-item">
+              <canvas class="portrait-canvas" data-portrait="tomas" width="60" height="60"></canvas>
+              <strong>Tomáš</strong>
+              <span>Odsouvá těžký bordel a u toho Ondru odsuzuje.</span>
+            </div>
+            <div class="cast-item">
+              <canvas class="portrait-canvas" data-portrait="klara" width="60" height="60"></canvas>
+              <strong>Klára</strong>
+              <span>Mediační služba (MPS). Domluví Ondrovi i rozluští šifru.</span>
+            </div>
+            <div class="cast-item">
+              <canvas class="portrait-canvas" data-portrait="patrik" width="60" height="60"></canvas>
+              <strong>Patrik</strong>
+              <span>Poflakuje se venku, ale zahání uprchlé ovečky do ohrady!</span>
+            </div>
+            <div class="cast-item">
+              <canvas class="portrait-canvas" data-portrait="ondra" width="60" height="60"></canvas>
+              <strong>Ondra</strong>
+              <span>Klade překážky a shazuje pojistky. Po mediaci chilluje u jezírka.</span>
+            </div>
           </div>
-          <div class="cast-item">
-            <canvas class="portrait-canvas" data-portrait="klara" width="68" height="68"></canvas>
-            <strong>Klára</strong>
-            <span>Pracuje na mediační a probační službě. Umí domluvit Ondrovi i rozluštit šifru.</span>
-          </div>
-          <div class="cast-item">
-            <canvas class="portrait-canvas" data-portrait="patrik" width="68" height="68"></canvas>
-            <strong>Patrik</strong>
-            <span>Poflakuje se na zahradě, ale musí zahánět uprchlé ovečky zpět do ohrady!</span>
-          </div>
-          <div class="cast-item">
-            <canvas class="portrait-canvas" data-portrait="ondra" width="68" height="68"></canvas>
-            <strong>Ondra</strong>
-            <span>Klade překážky, láká kočky a shazuje pojistky. Po mediaci relaxuje u jezírka.</span>
+
+          <div class="controls-preview">
+            <span><strong>Pohyb:</strong> Joystick / Ťuk na mapu / WASD</span>
+            <span><strong>Akce:</strong> Tlačítko AKCE / Mezerník</span>
+            <span><strong>Postavy:</strong> Karty dole / 1–3</span>
           </div>
         </div>
 
-        <div class="controls-preview">
-          <span><strong>Pohyb:</strong> WASD / Šipky / Klik na mapu</span>
-          <span><strong>Akce:</strong> Mezerník / E</span>
-          <span><strong>Postavy:</strong> 1, 2, 3</span>
+        <div class="modal-sticky-footer">
+          <button id="startGameBtn" class="primary-btn">▶ Spustit schovávanou</button>
         </div>
-
-        <button id="startGameBtn" class="primary-btn">▶ Spustit schovávanou</button>
       </div>
     </div>
 
@@ -137,10 +153,9 @@
       <div class="modal-card keypad-card">
         <button class="close-x" id="closeKeypadBtn" aria-label="Zavřít">✕</button>
         <h2>🔐 Zámek dveří do sklepa</h2>
-        <p class="keypad-sub">Zadej 3-místný kód z Ondrových nápověd a odemkni Aničku ze schovávané!</p>
+        <p class="keypad-sub">Zadej 3-místný kód z nalezených nápověd:</p>
 
         <div class="clue-strip" id="keypadClues"></div>
-
         <div class="code-display" id="codeDisplay">_ _ _</div>
         <div class="keypad-msg" id="keypadMsg"></div>
 
@@ -165,39 +180,45 @@
     <div id="helpOverlay" class="overlay hidden">
       <div class="modal-card help-card">
         <button class="close-x" id="closeHelpBtn" aria-label="Zavřít">✕</button>
-        <h2>📖 Jak najít Aničku ve sklepě</h2>
-        <ol class="help-steps">
-          <li><strong>Získej 3 číslice kódu:</strong> v obýváku (Tomáš odsune bordel), v kuchyni u lednice (Tomáš odsune krabice) a na zašifrovaném lístečku v chodbě (rozluští Klára).</li>
-          <li><strong>Získej klíč od visacího zámku:</strong> až ze zahrady utečou ovečky, přepni na <strong>Patrika</strong> a zažeň všechny 3 zpět do ohrady – v ohradě se objeví klíč!</li>
-          <li><strong>Odlákej kočičí zátaras:</strong> vezmi v kuchyni <strong>misku s tuňákem</strong> a polož ji k misce v chodbě, aby tři mlsné kočky uvolnily cestu ke sklepu.</li>
-          <li><strong>Kroť Ondru:</strong> když Ondra klade bordel nebo shazuje pojistky, pošli na něj <strong>Kláru</strong> – mediační rozhovor ho pošle na pauzu k jezírku!</li>
-        </ol>
-        <button id="resumeFromHelpBtn" class="primary-btn">Zpět do hry</button>
+        <div class="modal-body-scroll">
+          <h2>📖 Jak najít Aničku</h2>
+          <ol class="help-steps">
+            <li><strong>3 číslice kódu:</strong> v obýváku (Tomáš odsune bordel), v kuchyni u lednice (Tomáš odsune krabice) a na šifře v chodbě (rozluští Klára).</li>
+            <li><strong>Klíč od zámku:</strong> až utečou ovečky, přepni na <strong>Patrika</strong> a zažeň všechny 3 zpět do ohrady – v ohradě se objeví klíč!</li>
+            <li><strong>Kočičí zátaras:</strong> vezmi v kuchyni <strong>tuňáka</strong> a polož ho k misce v chodbě, aby tři mlsné kočky pustily cestu ke sklepu.</li>
+            <li><strong>Kroť Ondru:</strong> když klade bordel nebo shazuje pojistky, pošli na něj <strong>Kláru</strong> – mediační rozhovor ho pošle na pauzu k jezírku!</li>
+          </ol>
+        </div>
+        <div class="modal-sticky-footer">
+          <button id="resumeFromHelpBtn" class="primary-btn">Zpět do hry</button>
+        </div>
       </div>
     </div>
 
     <!-- Vítězná obrazovka -->
     <div id="victoryOverlay" class="overlay hidden">
       <div class="modal-card victory-card">
-        <div class="badge-tag success-tag">🎉 Schovávaná vyhrána!</div>
-        <h1>Anička je nalezena!</h1>
-        <p class="victory-quote">„Konečně! Už mi tu dole došly křupky a jedna kočka mi usnula na botě!“</p>
+        <div class="modal-body-scroll">
+          <div class="badge-tag success-tag">🎉 Schovávaná vyhrána!</div>
+          <h1>Anička je nalezena!</h1>
+          <p class="victory-quote">„Konečně! Už mi tu dole došly křupky a jedna kočka mi usnula na botě!“</p>
 
-        <div class="victory-portraits">
-          <canvas class="portrait-canvas" data-portrait="anicka" width="64" height="64"></canvas>
-          <canvas class="portrait-canvas" data-portrait="tomas" width="64" height="64"></canvas>
-          <canvas class="portrait-canvas" data-portrait="klara" width="64" height="64"></canvas>
-          <canvas class="portrait-canvas" data-portrait="patrik" width="64" height="64"></canvas>
-          <canvas class="portrait-canvas" data-portrait="ondra" width="64" height="64"></canvas>
+          <div class="victory-portraits">
+            <canvas class="portrait-canvas" data-portrait="anicka" width="56" height="56"></canvas>
+            <canvas class="portrait-canvas" data-portrait="tomas" width="56" height="56"></canvas>
+            <canvas class="portrait-canvas" data-portrait="klara" width="56" height="56"></canvas>
+            <canvas class="portrait-canvas" data-portrait="patrik" width="56" height="56"></canvas>
+            <canvas class="portrait-canvas" data-portrait="ondra" width="56" height="56"></canvas>
+          </div>
+
+          <div class="stats-grid" id="victoryStats"></div>
+          <div id="shareFeedback" class="share-feedback"></div>
         </div>
 
-        <div class="stats-grid" id="victoryStats"></div>
-
-        <div class="victory-actions">
-          <button id="shareResultBtn" class="secondary-btn">📋 Zkopírovat výsledek pro přátele</button>
+        <div class="modal-sticky-footer victory-actions">
+          <button id="shareResultBtn" class="secondary-btn">📋 Zkopírovat výsledek</button>
           <button id="playAgainBtn" class="primary-btn">🔄 Hrát znovu</button>
         </div>
-        <div id="shareFeedback" class="share-feedback"></div>
       </div>
     </div>
   </div>

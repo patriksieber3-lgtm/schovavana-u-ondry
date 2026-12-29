@@ -1,14 +1,30 @@
 'use strict';
 
 (() => {
+  // Polyfill roundRect pro starší mobilní prohlížeče
+  if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+      const rad = typeof r === 'number' ? Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2) : 6;
+      this.moveTo(x + rad, y);
+      this.arcTo(x + w, y, x + w, y + h, rad);
+      this.arcTo(x + w, y + h, x, y + h, rad);
+      this.arcTo(x, y + h, x, y, rad);
+      this.arcTo(x, y, x + w, y, rad);
+      this.closePath();
+      return this;
+    };
+  }
+
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
 
   // UI odkazy
   const hudTop = document.getElementById('hud-top');
   const hudBottom = document.getElementById('hud-bottom');
+  const alertBannerRow = document.getElementById('alertBannerRow');
   const questPanel = document.getElementById('questPanel');
   const questList = document.getElementById('questList');
+  const questToggleBtn = document.getElementById('questToggleBtn');
   const timerDisplay = document.getElementById('timerDisplay');
   const roomNameEl = document.getElementById('roomName');
   const sheepAlertEl = document.getElementById('sheepAlert');
@@ -20,6 +36,7 @@
   const joystickZone = document.getElementById('joystickZone');
   const joystickKnob = document.getElementById('joystickKnob');
   const touchActionBtn = document.getElementById('touchActionBtn');
+  const mobileActionLabel = document.getElementById('mobileActionLabel');
 
   const startOverlay = document.getElementById('startOverlay');
   const keypadOverlay = document.getElementById('keypadOverlay');
@@ -29,58 +46,40 @@
   const WORLD_W = 1480;
   const WORLD_H = 980;
   const PEN_BOUNDS = { x: 46, y: 58, w: 280, h: 224 };
-  const POND_CENTER = { x: 145, y: 780 };
 
   const ROOMS = [
-    { name: 'Zahrada & Ohrada', x: 0, y: 0, w: 460, h: 980 },
-    { name: 'Obývák plný bordelu', x: 460, y: 0, w: 520, h: 490 },
-    { name: 'Kuchyň a spižírna', x: 980, y: 0, w: 500, h: 490 },
-    { name: 'Chodba & Kočičí ráj', x: 460, y: 490, w: 520, h: 490 },
+    { name: 'Zahrada', x: 0, y: 0, w: 460, h: 980 },
+    { name: 'Obývák', x: 460, y: 0, w: 520, h: 490 },
+    { name: 'Kuchyň', x: 980, y: 0, w: 500, h: 490 },
+    { name: 'Chodba & kočky', x: 460, y: 490, w: 520, h: 490 },
     { name: 'Vstup do sklepa', x: 980, y: 490, w: 500, h: 490 },
   ];
 
-  // Zdi domu a ohrady (dveře jsou dostatečně široké >= 110 px)
   const WALLS = [
-    // Okraje světa
     { x: 0, y: 0, w: WORLD_W, h: 24 },
     { x: 0, y: WORLD_H - 24, w: WORLD_W, h: 24 },
     { x: 0, y: 0, w: 24, h: WORLD_H },
     { x: WORLD_W - 24, y: 0, w: 24, h: WORLD_H },
-
-    // Ohrada pro ovečky (branka je dole x: 146..230)
     { x: 40, y: 52, w: 292, h: 12, kind: 'fence' },
     { x: 40, y: 52, w: 12, h: 236, kind: 'fence' },
     { x: 320, y: 52, w: 12, h: 236, kind: 'fence' },
     { x: 40, y: 276, w: 106, h: 12, kind: 'fence' },
     { x: 230, y: 276, w: 102, h: 12, kind: 'fence' },
-
-    // Západní zeď domu (x=460), hlavní dveře y: 390..515
     { x: 454, y: 24, w: 18, h: 366 },
     { x: 454, y: 515, w: 18, h: 445 },
-
-    // Zeď mezi obývákem a kuchyní (x=980), průchod y: 175..300
     { x: 974, y: 24, w: 18, h: 151 },
     { x: 974, y: 300, w: 18, h: 198 },
-
-    // Zeď mezi obývákem a chodbou (y=490), průchod x: 640..770
     { x: 472, y: 484, w: 168, h: 18 },
     { x: 770, y: 484, w: 210, h: 18 },
-
-    // Zeď mezi kuchyní a vstupem do sklepa (plná zeď y=490)
     { x: 980, y: 484, w: 476, h: 18 },
-
-    // Zeď mezi chodbou a vstupem do sklepa (x=980), průchod y: 660..795 (hlídají mlsné kočky!)
     { x: 974, y: 502, w: 18, h: 158 },
     { x: 974, y: 795, w: 18, h: 165 },
-
-    // Pevný nábytek (gauč, kuchyňská linka, jezírko)
     { x: 525, y: 80, w: 145, h: 52, kind: 'couch' },
     { x: 1120, y: 54, w: 270, h: 56, kind: 'counter' },
     { x: 1360, y: 180, w: 72, h: 110, kind: 'fridge' },
     { x: 60, y: 710, w: 175, h: 135, kind: 'pond' },
   ];
 
-  // Statické dekorační prvky (neblokují pohyb)
   const DECORS = [
     { x: 540, y: 170, w: 110, h: 66, kind: 'rug', color: '#991b1b' },
     { x: 565, y: 640, w: 140, h: 90, kind: 'rug', color: '#4338ca' },
@@ -118,80 +117,81 @@
     'Anička dole drží rekord, jen tak ji nenajdete!',
   ];
 
-  // Stav hry
+  // Viewport & HiDPI metrika
+  let viewW = window.innerWidth;
+  let viewH = window.innerHeight;
+  let viewScale = 1;
+  let dpr = 1;
+
+  // Stav hry & HUD cache (zamezuje zbytečnému přepisování DOM 60× za sekundu)
   let state = null;
   let running = false;
   let lastFrame = 0;
   let showHintArrow = true;
-  let isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  let questPanelOpen = false;
+  let hudCache = {};
 
-  // Vstup
   const keys = {};
   let joystickVec = { x: 0, y: 0 };
   let moveTarget = null;
+  let tapRipple = null;
+
+  function isMobileLayout() {
+    return (
+      viewW <= 900 ||
+      viewH <= 520 ||
+      window.matchMedia('(pointer: coarse)').matches
+    );
+  }
+
+  function computeViewScale() {
+    if (viewW < 680 || viewH < 500) {
+      return Math.max(0.62, Math.min(0.95, Math.min(viewW / 560, viewH / 460)));
+    }
+    return 1;
+  }
+
+  function getCameraBounds() {
+    const visibleW = viewW / viewScale;
+    const visibleH = viewH / viewScale;
+    let camX = state.camera.x - visibleW / 2;
+    let camY = state.camera.y - visibleH / 2;
+    if (WORLD_W > visibleW) camX = Math.max(0, Math.min(WORLD_W - visibleW, camX));
+    else camX = (WORLD_W - visibleW) / 2;
+    if (WORLD_H > visibleH) camY = Math.max(0, Math.min(WORLD_H - visibleH, camY));
+    else camY = (WORLD_H - visibleH) / 2;
+    return { camX, camY, visibleW, visibleH };
+  }
 
   function randomCode() {
-    const digits = [];
-    for (let i = 0; i < 3; i++) {
-      digits.push(Math.floor(Math.random() * 9) + 1);
-    }
-    return digits;
+    return [0, 1, 2].map(() => Math.floor(Math.random() * 9) + 1);
   }
 
   function createInitialState() {
-    const code = randomCode();
     return {
       time: 0,
       elapsed: 0,
       won: false,
-      code,
+      code: randomCode(),
       enteredCode: '',
       activeChar: 'tomas',
       lightsOff: false,
       sheepWaveCount: 0,
       nextSheepEscapeAt: 5.5,
       sheepKeyDropped: false,
-      stats: {
-        clutterCleared: 0,
-        sheepHerded: 0,
-        mediations: 0,
-        fusesFixed: 0,
-      },
-      inventory: {
-        clue1: false,
-        clue2: false,
-        clue3: false,
-        tuna: false,
-        catsFed: false,
-        key: false,
-      },
-      camera: { x: 260, y: 420 },
+      stats: { clutterCleared: 0, sheepHerded: 0, mediations: 0, fusesFixed: 0 },
+      inventory: { clue1: false, clue2: false, clue3: false, tuna: false, catsFed: false, key: false },
+      camera: { x: 360, y: 440 },
       chars: {
         tomas: { id: 'tomas', name: 'Tomáš', x: 380, y: 440, vx: 0, vy: 0, facingX: 1, radius: 18 },
         klara: { id: 'klara', name: 'Klára', x: 325, y: 485, vx: 0, vy: 0, facingX: 1, radius: 18 },
         patrik: { id: 'patrik', name: 'Patrik', x: 235, y: 365, vx: 0, vy: 0, facingX: 1, radius: 18 },
       },
       ondra: {
-        id: 'ondra',
-        name: 'Ondra',
-        x: 740,
-        y: 280,
-        vx: 0,
-        vy: 0,
-        facingX: -1,
-        radius: 19,
-        calmTimer: 0,
-        sabotageCooldown: 11,
-        waypoint: { x: 760, y: 260 },
+        id: 'ondra', name: 'Ondra', x: 740, y: 280, vx: 0, vy: 0, facingX: -1,
+        radius: 19, calmTimer: 0, sabotageCooldown: 11, waypoint: { x: 760, y: 260 },
       },
-      anicka: {
-        id: 'anicka',
-        name: 'Anička',
-        x: 1315,
-        y: 725,
-        released: false,
-        nextHintAt: 14,
-      },
+      anicka: { id: 'anicka', name: 'Anička', x: 1315, y: 725, released: false, nextHintAt: 14 },
       clutter: [
         { id: 'c1', x: 785, y: 110, w: 66, h: 52, kind: 'boxes', label: 'Bordel (Tomáš)', cleared: false },
         { id: 'c2', x: 645, y: 428, w: 112, h: 48, kind: 'laundry', label: 'Hora prádla (Tomáš)', cleared: false },
@@ -208,11 +208,9 @@
         basementDoor: { x: 1215, y: 725 },
       },
       cats: [
-        // 3 mlsné kočky blokující dveře ke sklepu
         { id: 1, x: 965, y: 690, homeX: 965, homeY: 690, color: '#f97316', stripe: '#c2410c', chubby: true, blocker: true, eating: false, sleeping: false },
         { id: 2, x: 970, y: 730, homeX: 970, homeY: 730, color: '#64748b', stripe: '#334155', chubby: true, blocker: true, eating: false, sleeping: false },
         { id: 3, x: 962, y: 770, homeX: 962, homeY: 770, color: '#1f2937', stripe: null, chubby: true, blocker: true, eating: false, sleeping: false },
-        // Pobíhající / spící domácí kočky
         { id: 4, x: 590, y: 270, homeX: 590, homeY: 270, color: '#eab308', stripe: '#a16207', chubby: false, blocker: false, eating: false, sleeping: true },
         { id: 5, x: 1100, y: 390, homeX: 1100, homeY: 390, color: '#e2e8f0', stripe: '#94a3b8', chubby: false, blocker: false, eating: false, sleeping: false, phase: 1.2 },
         { id: 6, x: 650, y: 780, homeX: 650, homeY: 780, color: '#d97706', stripe: '#78350f', chubby: false, blocker: false, eating: false, sleeping: false, phase: 2.8 },
@@ -237,10 +235,9 @@
       y: typeof anchorOrPos === 'object' ? anchorOrPos.y : 0,
       text,
       ttl: duration,
-      maxTtl: duration,
       color,
     });
-    if (state.bubbles.length > 6) state.bubbles.shift();
+    if (state.bubbles.length > 5) state.bubbles.shift();
   }
 
   function spawnParticles(x, y, color, count = 12) {
@@ -248,22 +245,17 @@
       const a = Math.random() * Math.PI * 2;
       const spd = 35 + Math.random() * 90;
       state.particles.push({
-        x,
-        y,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd - 20,
-        r: 3 + Math.random() * 4,
-        color,
-        ttl: 0.45 + Math.random() * 0.4,
+        x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 20,
+        r: 3 + Math.random() * 4, color, ttl: 0.45 + Math.random() * 0.4,
       });
     }
   }
 
   function spawnConfetti() {
     const colors = ['#f59e0b', '#34d399', '#a78bfa', '#f472b6', '#38bdf8', '#fde047'];
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 110; i++) {
       state.confetti.push({
-        x: Math.random() * canvas.width,
+        x: Math.random() * viewW,
         y: -20 - Math.random() * 240,
         vx: (Math.random() - 0.5) * 90,
         vy: 85 + Math.random() * 140,
@@ -293,9 +285,9 @@
       patrik: 'Pohoda, kde jsou ty ovečky?',
     };
     addBubble(id, greetings[id], 2.2);
+    updateHUD(true);
   }
 
-  // Kolize kruhu proti AABB
   function resolveCircleRect(ent, rect) {
     const closestX = Math.max(rect.x, Math.min(ent.x, rect.x + rect.w));
     const closestY = Math.max(rect.y, Math.min(ent.y, rect.y + rect.h));
@@ -304,13 +296,12 @@
     const distSq = dx * dx + dy * dy;
     const r = ent.radius;
     if (distSq < r * r) {
-      const dist = Math.sqrt(distSq);
-      if (dist > 0.001) {
-        const overlap = r - dist;
-        ent.x += (dx / dist) * overlap;
-        ent.y += (dy / dist) * overlap;
+      const d = Math.sqrt(distSq);
+      if (d > 0.001) {
+        const overlap = r - d;
+        ent.x += (dx / d) * overlap;
+        ent.y += (dy / d) * overlap;
       } else {
-        // Uvnitř obdélníku - vytlačíme nejkratší cestou
         const leftPen = Math.abs(ent.x - rect.x);
         const rightPen = Math.abs(rect.x + rect.w - ent.x);
         const topPen = Math.abs(ent.y - rect.y);
@@ -329,7 +320,6 @@
     for (const c of state.clutter) {
       if (!c.cleared) rects.push(c);
     }
-    // Kočičí zátaras blokuje průchod ke sklepu, dokud nejsou nakrmené
     if (!state.inventory.catsFed && !forSheep) {
       rects.push({ x: 952, y: 660, w: 46, h: 135 });
     }
@@ -338,6 +328,28 @@
 
   function dist(a, b) {
     return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+
+  function isInsidePen(s) {
+    return (
+      s.x > PEN_BOUNDS.x + 14 &&
+      s.x < PEN_BOUNDS.x + PEN_BOUNDS.w - 14 &&
+      s.y > PEN_BOUNDS.y + 14 &&
+      s.y < PEN_BOUNDS.y + PEN_BOUNDS.h - 14
+    );
+  }
+
+  function getSheepHomeWaypoint(s) {
+    if (s.x > 460) return { x: 430, y: 452 };
+    if (s.y > 292) {
+      if (s.x < 148 || s.x > 228) return { x: 188, y: 312 };
+      return { x: 188, y: 245 };
+    }
+    return { x: 188, y: 170 };
+  }
+
+  function countEscapedSheep() {
+    return state.sheep.filter((s) => s.escaped).length;
   }
 
   function triggerSheepEscape() {
@@ -356,84 +368,53 @@
     });
     window.SoundFX.baa();
     addBubble('patrik', 'Jejda! Ovečky zase zdrhly z ohrady! Musím je zahnat!', 4.2, '#fef08a');
-    updateHUD();
+    updateHUD(true);
   }
 
-  function isInsidePen(s) {
-    return (
-      s.x > PEN_BOUNDS.x + 14 &&
-      s.x < PEN_BOUNDS.x + PEN_BOUNDS.w - 14 &&
-      s.y > PEN_BOUNDS.y + 14 &&
-      s.y < PEN_BOUNDS.y + PEN_BOUNDS.h - 14
-    );
-  }
-
-  function getSheepHomeWaypoint(s) {
-    if (s.x > 460) {
-      return { x: 430, y: 452 };
-    }
-    if (s.y > 292) {
-      if (s.x < 148 || s.x > 228) {
-        return { x: 188, y: 312 };
-      }
-      return { x: 188, y: 245 };
-    }
-    return { x: 188, y: 170 };
-  }
-
-  function countEscapedSheep() {
-    return state.sheep.filter((s) => s.escaped).length;
-  }
-
-  // Najde nejbližší smysluplnou interakci pro aktuální postavu
   function findNearestInteraction() {
     const p = getActiveChar();
     const candidates = [];
 
-    // 1. Mediace s Ondrou
-    if (dist(p, state.ondra) < 88 && state.ondra.calmTimer <= 0) {
+    if (dist(p, state.ondra) < 92 && state.ondra.calmTimer <= 0) {
       candidates.push({
         type: 'mediate',
         dist: dist(p, state.ondra),
-        label: p.id === 'klara' ? 'Zmediovat Ondru (Klára)' : 'Na Ondru pošli Kláru (2)',
+        label: p.id === 'klara' ? 'Zmediovat Ondru' : 'Na Ondru pošli Kláru',
         canDo: p.id === 'klara',
         target: state.ondra,
       });
     }
 
-    // 2. Odsunutí bordelu
     for (const c of state.clutter) {
       if (c.cleared) continue;
       const center = { x: c.x + c.w / 2, y: c.y + c.h / 2 };
       const d = dist(p, center);
-      if (d < Math.max(c.w, c.h) * 0.65 + 48) {
+      if (d < Math.max(c.w, c.h) * 0.65 + 52) {
         candidates.push({
           type: 'clutter',
           dist: d,
           item: c,
-          label: p.id === 'tomas' ? 'Odsunout bordel (Tomáš)' : 'Těžký bordel! Přepni na Tomáše (1)',
+          label: p.id === 'tomas' ? 'Odsunout bordel' : 'Přepni na Tomáše',
           canDo: p.id === 'tomas',
           target: center,
         });
       }
     }
 
-    // 3. Zahánění oveček (Patrikovo hvízdnutí)
     if (countEscapedSheep() > 0) {
-      const nearSheep = state.sheep.find((s) => s.escaped && dist(p, s) < 130);
+      const nearSheep = state.sheep.find((s) => s.escaped && dist(p, s) < 135);
       if (nearSheep) {
         candidates.push({
           type: 'herdSheep',
           dist: dist(p, nearSheep),
-          label: p.id === 'patrik' ? 'Zahnat ovečky do ohrady (Patrik)' : 'Ovečky poslouchají jen Patrika (3)',
+          label: p.id === 'patrik' ? 'Zahnat ovečky' : 'Přepni na Patrika',
           canDo: p.id === 'patrik',
           target: nearSheep,
         });
       }
     }
 
-    // 4. Pojistková skříňka
-    if (state.lightsOff && dist(p, state.items.fuseBox) < 76) {
+    if (state.lightsOff && dist(p, state.items.fuseBox) < 82) {
       candidates.push({
         type: 'fuse',
         dist: dist(p, state.items.fuseBox),
@@ -443,49 +424,46 @@
       });
     }
 
-    // 5. Předměty k sebrání
     const pickupChecks = [
-      { key: 'clue1', label: 'Sebrat 1. číslici kódu', reqChar: null },
-      { key: 'clue2', label: 'Sebrat 2. číslici kódu', reqChar: null },
-      { key: 'clue3', label: 'Rozluštit Ondrovu šifru (Klára)', reqChar: 'klara' },
-      { key: 'tuna', label: 'Vzít misku s tuňákem', reqChar: null },
-      { key: 'key', label: 'Sebrat klíč od sklepa', reqChar: null },
+      { key: 'clue1', label: 'Sebrat 1. číslici', reqChar: null },
+      { key: 'clue2', label: 'Sebrat 2. číslici', reqChar: null },
+      { key: 'clue3', label: 'Rozluštit šifru', reqChar: 'klara' },
+      { key: 'tuna', label: 'Vzít tuňáka', reqChar: null },
+      { key: 'key', label: 'Sebrat klíč', reqChar: null },
     ];
     for (const pc of pickupChecks) {
       const it = state.items[pc.key];
       if (it.taken) continue;
       if (pc.key === 'key' && !it.visible) continue;
       const d = dist(p, it);
-      if (d < 66) {
+      if (d < 72) {
         const ok = !pc.reqChar || p.id === pc.reqChar;
         candidates.push({
           type: 'pickup',
           key: pc.key,
           dist: d,
-          label: ok ? pc.label : 'Tuhle šifru rozluští jen Klára (2)',
+          label: ok ? pc.label : 'Šifru rozluští Klára',
           canDo: ok,
           target: it,
         });
       }
     }
 
-    // 6. Nakrmit kočky u misky v chodbě
-    if (state.inventory.tuna && !state.inventory.catsFed && dist(p, state.items.bowlSpot) < 85) {
+    if (state.inventory.tuna && !state.inventory.catsFed && dist(p, state.items.bowlSpot) < 90) {
       candidates.push({
         type: 'feedCats',
         dist: dist(p, state.items.bowlSpot),
-        label: 'Položit tuňáka pro kočky',
+        label: 'Položit tuňáka kočkám',
         canDo: true,
         target: state.items.bowlSpot,
       });
     }
 
-    // 7. Dveře do sklepa
-    if (dist(p, state.items.basementDoor) < 92) {
+    if (dist(p, state.items.basementDoor) < 96) {
       candidates.push({
         type: 'basementDoor',
         dist: dist(p, state.items.basementDoor),
-        label: state.inventory.key ? 'Odemknout dveře do sklepa 🔐' : 'Chybí klíč od visacího zámku!',
+        label: state.inventory.key ? 'Odemknout sklep 🔐' : 'Chybí klíč od zámku!',
         canDo: true,
         target: state.items.basementDoor,
       });
@@ -497,18 +475,19 @@
 
   function performAction() {
     if (!state || state.won || !keypadOverlay.classList.contains('hidden')) return;
+    window.SoundFX.unlock();
     const p = getActiveChar();
     const action = findNearestInteraction();
 
     if (!action) {
-      // Patrik může hvízdnout kdykoliv, když utekly ovečky
       if (p.id === 'patrik' && countEscapedSheep() > 0) {
         window.SoundFX.whistle();
         addBubble('patrik', 'Fííí! Ovečky, pojďte k ohradě!', 2.2);
         state.sheep.forEach((s) => {
           if (s.escaped) {
-            s.targetX = 185 + (Math.random() - 0.5) * 90;
-            s.targetY = 175 + (Math.random() - 0.5) * 60;
+            const wp = getSheepHomeWaypoint(s);
+            s.targetX = wp.x;
+            s.targetY = wp.y;
           }
         });
         return;
@@ -542,7 +521,7 @@
       window.SoundFX.whistle();
       let pushed = 0;
       state.sheep.forEach((s) => {
-        if (s.escaped && dist(p, s) < 185) {
+        if (s.escaped && dist(p, s) < 190) {
           const wp = getSheepHomeWaypoint(s);
           s.targetX = wp.x;
           s.targetY = wp.y;
@@ -552,9 +531,7 @@
           pushed++;
         }
       });
-      if (pushed > 0) {
-        addBubble('patrik', 'Kšá, zpátky do ohrady, holky!', 2.2, '#dcfce7');
-      }
+      if (pushed > 0) addBubble('patrik', 'Kšá, zpátky do ohrady, holky!', 2.2, '#dcfce7');
     } else if (action.type === 'fuse') {
       state.lightsOff = false;
       state.stats.fusesFixed += 1;
@@ -567,17 +544,11 @@
       state.inventory[k] = true;
       window.SoundFX.pickup();
       spawnParticles(state.items[k].x, state.items[k].y, '#fbbf24', 16);
-      if (k === 'clue1') {
-        addBubble(p.id, `Mám 1. číslici kódu: ${state.code[0]}!`, 3.2, '#fde68a');
-      } else if (k === 'clue2') {
-        addBubble(p.id, `Na lednici byla 2. číslice: ${state.code[1]}!`, 3.2, '#fde68a');
-      } else if (k === 'clue3') {
-        addBubble('klara', `Rozluštila jsem Ondrovu šifru! 3. číslice je ${state.code[2]}!`, 3.5, '#ede9fe');
-      } else if (k === 'tuna') {
-        addBubble(p.id, 'Super, voňavý tuňák! Teď ho dej do misky v chodbě!', 3.2, '#bae6fd');
-      } else if (k === 'key') {
-        addBubble(p.id, 'Máme klíč od visacího zámku ke sklepu!', 3.2, '#a7f3d0');
-      }
+      if (k === 'clue1') addBubble(p.id, `Mám 1. číslici kódu: ${state.code[0]}!`, 3.2, '#fde68a');
+      else if (k === 'clue2') addBubble(p.id, `Na lednici byla 2. číslice: ${state.code[1]}!`, 3.2, '#fde68a');
+      else if (k === 'clue3') addBubble('klara', `Rozluštila jsem Ondrovu šifru! 3. číslice je ${state.code[2]}!`, 3.5, '#ede9fe');
+      else if (k === 'tuna') addBubble(p.id, 'Super, voňavý tuňák! Teď ho dej do misky v chodbě!', 3.2, '#bae6fd');
+      else if (k === 'key') addBubble(p.id, 'Máme klíč od visacího zámku ke sklepu!', 3.2, '#a7f3d0');
     } else if (action.type === 'feedCats') {
       state.inventory.catsFed = true;
       window.SoundFX.meow();
@@ -593,16 +564,15 @@
     } else if (action.type === 'basementDoor') {
       if (!state.inventory.key) {
         window.SoundFX.error();
-        addBubble(p.id, 'Je tu visací zámek! Musíme nejdřív s Patrikem zahnat ovečky pro klíč.', 3.4, '#fecaca');
+        addBubble(p.id, 'Je tu visací zámek! Nejdřív s Patrikem zažeň ovečky pro klíč.', 3.4, '#fecaca');
       } else {
         openKeypadModal();
       }
     }
 
-    updateHUD();
+    updateHUD(true);
   }
 
-  // Zámek dveří
   function openKeypadModal() {
     state.enteredCode = '';
     renderKeypad();
@@ -617,15 +587,11 @@
       { ok: state.inventory.clue3, label: '3.', val: state.code[2] },
     ];
     clueStrip.innerHTML = clues
-      .map(
-        (c) =>
-          `<div class="clue-note ${c.ok ? '' : 'missing'}">${c.label} číslice: ${c.ok ? c.val : '?'}</div>`
-      )
+      .map((c) => `<div class="clue-note ${c.ok ? '' : 'missing'}">${c.label} číslice: ${c.ok ? c.val : '?'}</div>`)
       .join('');
 
     const display = document.getElementById('codeDisplay');
-    const padded = state.enteredCode.padEnd(3, '_').split('').join(' ');
-    display.textContent = padded;
+    display.textContent = state.enteredCode.padEnd(3, '_').split('').join(' ');
     document.getElementById('keypadMsg').textContent = '';
   }
 
@@ -636,8 +602,7 @@
       return;
     }
     if (action === 'submit') {
-      const target = state.code.join('');
-      if (state.enteredCode === target) {
+      if (state.enteredCode === state.code.join('')) {
         keypadOverlay.classList.add('hidden');
         triggerVictory();
       } else {
@@ -665,108 +630,132 @@
     const mins = String(Math.floor(totalSecs / 60)).padStart(2, '0');
     const secs = String(totalSecs % 60).padStart(2, '0');
 
-    const statsEl = document.getElementById('victoryStats');
-    statsEl.innerHTML = `
+    document.getElementById('victoryStats').innerHTML = `
       <div class="stat-box"><div class="stat-val">${mins}:${secs}</div><div class="stat-label">Celkový čas hledání</div></div>
-      <div class="stat-box"><div class="stat-val">${state.stats.clutterCleared}×</div><div class="stat-label">Tomáš odsunul a odsoudil bordel</div></div>
-      <div class="stat-box"><div class="stat-val">${state.stats.sheepHerded}×</div><div class="stat-label">Patrik zahnal uprchlou ovečku</div></div>
-      <div class="stat-box"><div class="stat-val">${state.stats.mediations}×</div><div class="stat-label">Klára zmediovala Ondru (MPS)</div></div>
+      <div class="stat-box"><div class="stat-val">${state.stats.clutterCleared}×</div><div class="stat-label">Tomáš odsunul bordel</div></div>
+      <div class="stat-box"><div class="stat-val">${state.stats.sheepHerded}×</div><div class="stat-label">Patrik zahnal ovečku</div></div>
+      <div class="stat-box"><div class="stat-val">${state.stats.mediations}×</div><div class="stat-label">Klára zmediovala Ondru</div></div>
     `;
 
     document.getElementById('shareFeedback').textContent = '';
-    setTimeout(() => {
-      victoryOverlay.classList.remove('hidden');
-    }, 650);
+    setTimeout(() => victoryOverlay.classList.remove('hidden'), 650);
   }
 
-  function updateHUD() {
+  function syncQuestPanelVisibility() {
+    if (!state) return;
+    questPanel.classList.toggle('hidden', !questPanelOpen);
+    questToggleBtn.classList.toggle('active', questPanelOpen);
+  }
+
+  function syncResponsiveControls() {
+    if (!state) return;
+    const mobile = isMobileLayout();
+    touchControls.classList.toggle('visible', mobile);
+  }
+
+  function updateHUD(force = false) {
     if (!state) return;
 
     const totalSecs = Math.floor(state.elapsed);
-    const mins = String(Math.floor(totalSecs / 60)).padStart(2, '0');
-    const secs = String(totalSecs % 60).padStart(2, '0');
-    timerDisplay.textContent = `${mins}:${secs}`;
-
-    // Aktuální místnost
-    const p = getActiveChar();
-    const room = ROOMS.find((r) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h);
-    roomNameEl.textContent = room ? room.name : 'Zahrada';
-
-    // Upozornění na ovečky a světlo
-    const escaped = countEscapedSheep();
-    sheepAlertEl.classList.toggle('hidden', escaped === 0);
-    sheepAlertEl.textContent = `🐑 Utekly ovečky (${escaped}/3)! Přepni na Patrika`;
-    darkAlertEl.classList.toggle('hidden', !state.lightsOff);
-
-    // Zvýraznit Patrika když utečou ovečky
-    const patrikCard = document.querySelector('.char-card[data-char="patrik"]');
-    if (patrikCard) {
-      patrikCard.classList.toggle('alert-pulse', escaped > 0 && state.activeChar !== 'patrik');
+    if (force || hudCache.sec !== totalSecs) {
+      hudCache.sec = totalSecs;
+      const mins = String(Math.floor(totalSecs / 60)).padStart(2, '0');
+      const secs = String(totalSecs % 60).padStart(2, '0');
+      timerDisplay.textContent = `${mins}:${secs}`;
     }
 
-    // Inventář
+    const p = getActiveChar();
+    const room = ROOMS.find((r) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h);
+    const roomText = room ? room.name : 'Zahrada';
+    if (force || hudCache.room !== roomText) {
+      hudCache.room = roomText;
+      roomNameEl.textContent = roomText;
+    }
+
+    const escaped = countEscapedSheep();
+    const alertSig = `${escaped}|${state.lightsOff}|${state.activeChar}`;
+    if (force || hudCache.alertSig !== alertSig) {
+      hudCache.alertSig = alertSig;
+      sheepAlertEl.classList.toggle('hidden', escaped === 0);
+      sheepAlertEl.textContent = `🐑 Utekly ovečky (${escaped}/3)! Přepni na Patrika`;
+      darkAlertEl.classList.toggle('hidden', !state.lightsOff);
+      alertBannerRow.classList.toggle('hidden', escaped === 0 && !state.lightsOff);
+
+      const patrikCard = document.querySelector('.char-card[data-char="patrik"]');
+      if (patrikCard) {
+        patrikCard.classList.toggle('alert-pulse', escaped > 0 && state.activeChar !== 'patrik');
+      }
+    }
+
     const inv = state.inventory;
-    const cluesCount = (inv.clue1 ? 1 : 0) + (inv.clue2 ? 1 : 0) + (inv.clue3 ? 1 : 0);
-    inventoryBar.innerHTML = `
-      <span class="inv-chip ${cluesCount === 3 ? 'collected' : ''}">🔢 Kód ${cluesCount}/3</span>
-      <span class="inv-chip ${inv.key ? 'collected' : ''}">🔑 Klíč</span>
-      <span class="inv-chip ${inv.catsFed ? 'collected' : inv.tuna ? 'collected' : ''}">🐟 ${inv.catsFed ? 'Kočky syté' : inv.tuna ? 'Tuňák' : 'Tuňák'}</span>
-    `;
+    const invSig = `${inv.clue1}${inv.clue2}${inv.clue3}${inv.tuna}${inv.catsFed}${inv.key}${state.won}`;
+    if (force || hudCache.invSig !== invSig) {
+      hudCache.invSig = invSig;
+      const cluesCount = (inv.clue1 ? 1 : 0) + (inv.clue2 ? 1 : 0) + (inv.clue3 ? 1 : 0);
+      inventoryBar.innerHTML = `
+        <span class="inv-chip ${cluesCount === 3 ? 'collected' : ''}">🔢 <span class="inv-txt">Kód </span>${cluesCount}/3</span>
+        <span class="inv-chip ${inv.key ? 'collected' : ''}">🔑<span class="inv-txt"> Klíč</span></span>
+        <span class="inv-chip ${inv.catsFed || inv.tuna ? 'collected' : ''}">🐟<span class="inv-txt"> ${inv.catsFed ? 'Syté' : 'Tuňák'}</span></span>
+      `;
 
-    // Seznam úkolů
-    const quests = [
-      { done: inv.clue1, text: 'Obývák: Tomáš odsune bordel → 1. číslice' },
-      { done: inv.clue2, text: 'Kuchyň: Tomáš odsune krabice → 2. číslice' },
-      { done: inv.clue3, text: 'Chodba: Klára rozluští šifru → 3. číslice' },
-      { done: inv.key, text: 'Zahrada: Patrik zažene ovečky → Klíč' },
-      { done: inv.catsFed, text: 'Tuňák z kuchyně → odlákat kočky v chodbě' },
-      { done: state.won, text: 'Odemknout sklep a najít Aničku!' },
-    ];
-    questList.innerHTML = quests
-      .map((q) => `<li class="${q.done ? 'done' : ''}"><span>${q.done ? '✅' : '⬜'}</span><span>${q.text}</span></li>`)
-      .join('');
+      const quests = [
+        { done: inv.clue1, text: 'Obývák: Tomáš odsune bordel → 1. číslice' },
+        { done: inv.clue2, text: 'Kuchyň: Tomáš odsune krabice → 2. číslice' },
+        { done: inv.clue3, text: 'Chodba: Klára rozluští šifru → 3. číslice' },
+        { done: inv.key, text: 'Zahrada: Patrik zažene ovečky → Klíč' },
+        { done: inv.catsFed, text: 'Tuňák z kuchyně → odlákat kočky v chodbě' },
+        { done: state.won, text: 'Odemknout sklep a najít Aničku!' },
+      ];
+      questList.innerHTML = quests
+        .map((q) => `<li class="${q.done ? 'done' : ''}"><span>${q.done ? '✅' : '⬜'}</span><span>${q.text}</span></li>`)
+        .join('');
+    }
 
-    // Kontextová akce
     const act = findNearestInteraction();
-    if (act) {
-      actionPromptText.textContent = act.label;
-      actionPromptBtn.classList.toggle('ready', act.canDo);
-    } else if (state.activeChar === 'patrik' && escaped > 0) {
-      actionPromptText.textContent = 'Hvízdnout na ovečky (Patrik)';
-      actionPromptBtn.classList.add('ready');
-    } else {
-      actionPromptText.textContent = 'Prozkoumej dům a zahradu';
-      actionPromptBtn.classList.remove('ready');
+    const actText = act
+      ? act.label
+      : state.activeChar === 'patrik' && escaped > 0
+        ? 'Hvízdnout na ovečky'
+        : '';
+    const actReady = act ? act.canDo : state.activeChar === 'patrik' && escaped > 0;
+    const actSig = `${actText}|${actReady}`;
+    if (force || hudCache.actSig !== actSig) {
+      hudCache.actSig = actSig;
+      actionPromptText.textContent = actText || 'Prozkoumej dům a zahradu';
+      actionPromptBtn.classList.toggle('ready', actReady);
+
+      touchActionBtn.classList.toggle('ready', actReady);
+      mobileActionLabel.textContent = actText;
+      mobileActionLabel.classList.toggle('hidden', !actText);
+      mobileActionLabel.classList.toggle('ready', actReady);
     }
   }
 
-  // Nápověda – kam má hráč aktuálně namířeno
   function getNextObjectivePoint() {
     const inv = state.inventory;
     if (countEscapedSheep() > 0 && !inv.key) {
       const s = state.sheep.find((sh) => sh.escaped);
-      if (s) return { x: s.x, y: s.y, label: 'Ovečka' };
+      if (s) return { x: s.x, y: s.y };
     }
-    if (state.items.key.visible && !inv.key) return { x: state.items.key.x, y: state.items.key.y, label: 'Klíč' };
-    if (state.lightsOff) return { x: state.items.fuseBox.x, y: state.items.fuseBox.y, label: 'Pojistky' };
-    if (!inv.clue1) return { x: state.items.clue1.x, y: state.items.clue1.y, label: '1. číslice' };
-    if (!inv.tuna && !inv.catsFed) return { x: state.items.tuna.x, y: state.items.tuna.y, label: 'Tuňák' };
-    if (!inv.clue2) return { x: state.items.clue2.x, y: state.items.clue2.y, label: '2. číslice' };
-    if (!inv.clue3) return { x: state.items.clue3.x, y: state.items.clue3.y, label: 'Šifra' };
-    if (inv.tuna && !inv.catsFed) return { x: state.items.bowlSpot.x, y: state.items.bowlSpot.y, label: 'Miska pro kočky' };
-    return { x: state.items.basementDoor.x, y: state.items.basementDoor.y, label: 'Sklep' };
+    if (state.items.key.visible && !inv.key) return state.items.key;
+    if (state.lightsOff) return state.items.fuseBox;
+    if (!inv.clue1) return state.items.clue1;
+    if (!inv.tuna && !inv.catsFed) return state.items.tuna;
+    if (!inv.clue2) return state.items.clue2;
+    if (!inv.clue3) return state.items.clue3;
+    if (inv.tuna && !inv.catsFed) return state.items.bowlSpot;
+    return state.items.basementDoor;
   }
 
   function update(dt) {
+    if (document.hidden) return;
     state.time += dt;
-    if (!state.won && keypadOverlay.classList.contains('hidden') && helpOverlay.classList.contains('hidden')) {
-      state.elapsed += dt;
-    }
+    const modalOpen = !keypadOverlay.classList.contains('hidden') || !helpOverlay.classList.contains('hidden');
+    if (!state.won && !modalOpen) state.elapsed += dt;
 
     const active = getActiveChar();
     const solids = getSolidRects(false);
 
-    // 1. Pohyb aktivní postavy
     let ix = 0;
     let iy = 0;
     if (keys['ArrowLeft'] || keys['KeyA']) ix -= 1;
@@ -793,11 +782,10 @@
     }
 
     const mag = Math.hypot(ix, iy);
-    // Pokud ovečky běhají volně, nepatrně zdržují ostatní mimo Patrika
-    const sheepSlow = countEscapedSheep() > 0 && active.id !== 'patrik' ? 0.84 : 1.0;
+    const sheepSlow = countEscapedSheep() > 0 && active.id !== 'patrik' ? 0.85 : 1.0;
     const speed = (active.id === 'patrik' ? 205 : 215) * sheepSlow;
 
-    if (mag > 0.01 && keypadOverlay.classList.contains('hidden') && helpOverlay.classList.contains('hidden')) {
+    if (mag > 0.01 && !modalOpen) {
       active.vx = (ix / mag) * speed;
       active.vy = (iy / mag) * speed;
       if (Math.abs(active.vx) > 5) active.facingX = Math.sign(active.vx);
@@ -815,7 +803,6 @@
       active.vy = 0;
     }
 
-    // Neaktivní postavy zůstanou na svém místě, ale řeší kolize (kdyby Ondra položil překážku)
     Object.values(state.chars).forEach((ch) => {
       if (ch.id !== active.id) {
         ch.vx = 0;
@@ -824,15 +811,13 @@
       }
     });
 
-    // 2. AI Ondry
+    // AI Ondry
     const ondra = state.ondra;
-    if (!state.won) {
+    if (!state.won && !modalOpen) {
       if (ondra.calmTimer > 0) {
         ondra.calmTimer = Math.max(0, ondra.calmTimer - dt);
-        // Jde relaxovat k zahradnímu jezírku
-        const target = { x: 255, y: 760 };
-        const dx = target.x - ondra.x;
-        const dy = target.y - ondra.y;
+        const dx = 255 - ondra.x;
+        const dy = 760 - ondra.y;
         const d = Math.hypot(dx, dy);
         if (d > 14) {
           ondra.vx = (dx / d) * 125;
@@ -845,7 +830,6 @@
           ondra.vy = 0;
         }
       } else {
-        // Ondra obchází dům a občas škodí
         const dx = ondra.waypoint.x - ondra.x;
         const dy = ondra.waypoint.y - ondra.y;
         const d = Math.hypot(dx, dy);
@@ -867,7 +851,6 @@
         }
         solids.forEach((r) => resolveCircleRect(ondra, r));
 
-        // Ondrova škodolibost (překážka nebo pojistky)
         ondra.sabotageCooldown -= dt;
         if (ondra.sabotageCooldown <= 0) {
           ondra.sabotageCooldown = 19;
@@ -877,20 +860,14 @@
             window.SoundFX.ondraLaugh();
             addBubble('ondra', 'Cvk! Pojistky dole! Schovávaná po tmě je větší sranda!', 3.6, '#ccfbf1');
           } else if (activeClutterCount < 4) {
-            // Položí menší překážku poblíž sebe (pokud tam nikdo nestojí)
             const ox = Math.max(510, Math.min(900, ondra.x - 28));
             const oy = Math.max(170, Math.min(760, ondra.y - 24));
-            const tooCloseToPlayer = Object.values(state.chars).some((ch) => dist(ch, { x: ox + 28, y: oy + 22 }) < 62);
-            if (!tooCloseToPlayer) {
+            const tooClose = Object.values(state.chars).some((ch) => dist(ch, { x: ox + 28, y: oy + 22 }) < 62);
+            if (!tooClose) {
               state.clutter.push({
                 id: 'ondra_' + Math.floor(state.time),
-                x: ox,
-                y: oy,
-                w: 56,
-                h: 44,
-                kind: 'ondraPile',
-                label: 'Ondrova překážka (Tomáš)',
-                cleared: false,
+                x: ox, y: oy, w: 56, h: 44, kind: 'ondraPile',
+                label: 'Ondrova překážka (Tomáš)', cleared: false,
               });
               window.SoundFX.ondraLaugh();
               spawnParticles(ox + 28, oy + 22, '#f59e0b', 12);
@@ -901,8 +878,8 @@
       }
     }
 
-    // 3. Ovečky & útěky
-    if (!state.won && state.elapsed >= state.nextSheepEscapeAt && countEscapedSheep() === 0) {
+    // Ovečky
+    if (!state.won && !modalOpen && state.elapsed >= state.nextSheepEscapeAt && countEscapedSheep() === 0) {
       triggerSheepEscape();
       state.nextSheepEscapeAt = state.elapsed + 42;
     }
@@ -913,9 +890,7 @@
 
     state.sheep.forEach((s) => {
       if (s.escaped) {
-        // Pokud je Patrik blízko, ovečka automaticky utíká směrem k brance ohrady!
-        const dp = dist(patrik, s);
-        if (dp < 115) {
+        if (dist(patrik, s) < 115) {
           const wp = getSheepHomeWaypoint(s);
           const ang = Math.atan2(wp.y - s.y, wp.x - s.x);
           s.vx = Math.cos(ang) * 150;
@@ -932,7 +907,6 @@
             s.vy = (dy / d) * 62;
           }
         }
-
         s.x += s.vx * dt;
         s.y += s.vy * dt;
         const tempCircle = { x: s.x, y: s.y, radius: 15 };
@@ -950,7 +924,6 @@
           spawnParticles(s.x, s.y, '#f8fafc', 10);
         }
       } else {
-        // Poklidná pastva v ohradě
         const dx = s.targetX - s.x;
         const dy = s.targetY - s.y;
         const d = Math.hypot(dx, dy);
@@ -970,13 +943,12 @@
       if (!state.sheepKeyDropped) {
         state.sheepKeyDropped = true;
         state.items.key.visible = true;
-        addBubble('patrik', 'Všechny ovečky zpátky! Hele, v ohradě se leskne klíč od sklepa!', 4.2, '#a7f3d0');
+        addBubble('patrik', 'Všechny ovečky zpátky! V ohradě se leskne klíč od sklepa!', 4.2, '#a7f3d0');
       } else {
         addBubble('patrik', PATRIK_LINES[3], 2.8, '#dcfce7');
       }
     }
 
-    // 4. Pohyb koček (když jdou k tuňákovi nebo se líně procházejí)
     state.cats.forEach((cat) => {
       if (cat.eating && cat.targetX !== undefined) {
         const dx = cat.targetX - cat.x;
@@ -992,8 +964,7 @@
       }
     });
 
-    // 5. Občasná vtipná hláška od Aničky ze sklepa
-    if (!state.won && state.elapsed > state.anicka.nextHintAt) {
+    if (!state.won && !modalOpen && state.elapsed > state.anicka.nextHintAt) {
       state.anicka.nextHintAt = state.elapsed + 24;
       const lines = [
         'Halóó! Už jste blízko? Tady dole je pohoda!',
@@ -1008,7 +979,11 @@
       );
     }
 
-    // 6. Bubliny, částice a konfety
+    if (tapRipple) {
+      tapRipple.ttl -= dt;
+      if (tapRipple.ttl <= 0) tapRipple = null;
+    }
+
     state.bubbles.forEach((b) => (b.ttl -= dt));
     state.bubbles = state.bubbles.filter((b) => b.ttl > 0);
 
@@ -1024,49 +999,36 @@
       cf.x += cf.vx * dt;
       cf.y += cf.vy * dt;
       cf.rot += cf.vrot * dt;
-      if (cf.y > canvas.height + 30) cf.y = -20;
+      if (cf.y > viewH + 30) cf.y = -20;
     });
 
-    // 7. Plynulá kamera sledující aktivní postavu
-    const targetCamX = active.x;
-    const targetCamY = active.y;
-    state.camera.x += (targetCamX - state.camera.x) * Math.min(1, dt * 7);
-    state.camera.y += (targetCamY - state.camera.y) * Math.min(1, dt * 7);
+    state.camera.x += (active.x - state.camera.x) * Math.min(1, dt * 7);
+    state.camera.y += (active.y - state.camera.y) * Math.min(1, dt * 7);
 
-    updateHUD();
+    updateHUD(false);
   }
 
   function drawWorld() {
-    const W = canvas.width;
-    const H = canvas.height;
-    ctx.clearRect(0, 0, W, H);
-
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, viewW, viewH);
     ctx.fillStyle = '#1b2621';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, viewW, viewH);
 
-    // Přepočet kamery (drží mapu pěkně v okně)
-    let camX = state.camera.x - W / 2;
-    let camY = state.camera.y - H / 2;
-    if (WORLD_W > W) camX = Math.max(0, Math.min(WORLD_W - W, camX));
-    else camX = (WORLD_W - W) / 2;
-    if (WORLD_H > H) camY = Math.max(0, Math.min(WORLD_H - H, camY));
-    else camY = (WORLD_H - H) / 2;
+    const { camX, camY, visibleW } = getCameraBounds();
 
     ctx.save();
+    ctx.scale(viewScale, viewScale);
     ctx.translate(-Math.round(camX), -Math.round(camY));
 
-    // 1. Podlahy místností
-    // Zahrada (tráva)
+    // Podlahy
     ctx.fillStyle = '#4d7c3f';
     ctx.fillRect(24, 24, 436, WORLD_H - 48);
-    // Trávníkové tečky a květinky
     ctx.fillStyle = '#5c914b';
     for (let gx = 55; gx < 430; gx += 46) {
       for (let gy = 55; gy < 930; gy += 54) {
         ctx.fillRect(gx + ((gy * 7) % 18), gy, 10, 4);
       }
     }
-    // Kamenná cestička od ohrady ke dveřím
     ctx.fillStyle = '#a8a29e';
     for (let py = 290; py <= 450; py += 28) {
       ctx.beginPath();
@@ -1074,14 +1036,12 @@
       ctx.fill();
     }
 
-    // Ohrada pro ovečky (světlejší pastvina)
     ctx.fillStyle = '#65a34e';
     ctx.fillRect(PEN_BOUNDS.x, PEN_BOUNDS.y, PEN_BOUNDS.w, PEN_BOUNDS.h);
-    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.fillStyle = 'rgba(255,255,255,0.68)';
     ctx.font = '700 13px sans-serif';
     ctx.fillText('OHRADA PRO OVEČKY', PEN_BOUNDS.x + 68, PEN_BOUNDS.y + 26);
 
-    // Obývák (dřevěné parkety)
     ctx.fillStyle = '#9c6e46';
     ctx.fillRect(466, 24, 514, 466);
     ctx.strokeStyle = 'rgba(65, 38, 18, 0.22)';
@@ -1093,7 +1053,6 @@
       ctx.stroke();
     }
 
-    // Kuchyň (kostkovaná dlažba)
     ctx.fillStyle = '#e5e7eb';
     ctx.fillRect(986, 24, 470, 466);
     ctx.fillStyle = '#cbd5e1';
@@ -1103,11 +1062,9 @@
       }
     }
 
-    // Chodba (teplá dlažba)
     ctx.fillStyle = '#8b6d5c';
     ctx.fillRect(466, 496, 514, 460);
 
-    // Vstup do sklepa (kamenná dlažba)
     ctx.fillStyle = '#475569';
     ctx.fillRect(986, 496, 470, 460);
     ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
@@ -1117,7 +1074,6 @@
       }
     }
 
-    // Popisky místností na podlaze
     ctx.fillStyle = 'rgba(255,255,255,0.22)';
     ctx.font = '800 18px sans-serif';
     ctx.fillText('OBÝVÁK', 670, 74);
@@ -1125,7 +1081,7 @@
     ctx.fillText('CHODBA & KOČKY', 610, 540);
     ctx.fillText('SKLEP (SCHOVÁVANÁ)', 1110, 550);
 
-    // 2. Dekorace
+    // Dekorace
     DECORS.forEach((d) => {
       if (d.kind === 'rug') {
         ctx.fillStyle = d.color;
@@ -1140,7 +1096,6 @@
         ctx.beginPath();
         ctx.roundRect(d.x, d.y, d.w, d.h, 8);
         ctx.fill();
-        // Rozházené hrnky
         ctx.fillStyle = '#f8fafc';
         ctx.beginPath();
         ctx.arc(d.x + 26, d.y + 24, 6, 0, Math.PI * 2);
@@ -1179,7 +1134,19 @@
       }
     });
 
-    // 3. Zdi a pevný nábytek
+    // Indikátor kliknutí/ťuknutí na podlahu
+    if (tapRipple) {
+      const p = 1 - tapRipple.ttl / 0.45;
+      ctx.save();
+      ctx.strokeStyle = `rgba(251, 191, 36, ${Math.max(0, 1 - p)})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(tapRipple.x, tapRipple.y, 8 + p * 20, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Zdi a nábytek
     WALLS.forEach((w) => {
       if (w.kind === 'fence') {
         ctx.fillStyle = '#92400e';
@@ -1213,7 +1180,6 @@
         ctx.fillStyle = '#94a3b8';
         ctx.fillRect(w.x + 8, w.y + 20, 5, 36);
       } else if (w.kind === 'pond') {
-        // Ondrovo kamenné zahradní jezírko s kytkami!
         ctx.fillStyle = '#64748b';
         ctx.beginPath();
         ctx.roundRect(w.x - 10, w.y - 10, w.w + 20, w.h + 20, 34);
@@ -1222,20 +1188,14 @@
         ctx.beginPath();
         ctx.roundRect(w.x + 6, w.y + 6, w.w - 12, w.h - 12, 24);
         ctx.fill();
-        // Vlnky
         ctx.strokeStyle = 'rgba(255,255,255,0.5)';
         ctx.lineWidth = 2;
         const r = 14 + Math.sin(state.time * 3) * 4;
         ctx.beginPath();
         ctx.ellipse(w.x + w.w * 0.5, w.y + w.h * 0.5, r * 2, r, 0, 0, Math.PI * 2);
         ctx.stroke();
-        // Fialové květy u jezírka
         ctx.fillStyle = '#a855f7';
-        [
-          [w.x + 12, w.y - 4],
-          [w.x + 26, w.y - 8],
-          [w.x + w.w - 12, w.y + w.h + 2],
-        ].forEach(([fx, fy]) => {
+        [[w.x + 12, w.y - 4], [w.x + 26, w.y - 8], [w.x + w.w - 12, w.y + w.h + 2]].forEach(([fx, fy]) => {
           ctx.beginPath();
           ctx.arc(fx, fy, 7, 0, Math.PI * 2);
           ctx.fill();
@@ -1252,7 +1212,7 @@
       }
     });
 
-    // Pojistková skříňka v kuchyni
+    // Pojistky
     const fb = state.items.fuseBox;
     ctx.fillStyle = state.lightsOff ? '#ef4444' : '#22c55e';
     ctx.strokeStyle = '#0f172a';
@@ -1267,7 +1227,7 @@
     ctx.fillText('⚡', fb.x, fb.y + 6);
     ctx.textAlign = 'left';
 
-    // Dveře do sklepa (vpravo dole)
+    // Dveře do sklepa
     const bd = state.items.basementDoor;
     ctx.save();
     ctx.translate(bd.x, bd.y);
@@ -1278,7 +1238,6 @@
     ctx.roundRect(-42, -54, 84, 108, 10);
     ctx.fill();
     ctx.stroke();
-    // Schody do sklepa uvnitř, pokud otevřeno
     if (state.won) {
       ctx.fillStyle = '#fef3c7';
       ctx.fillRect(-32, -44, 64, 88);
@@ -1294,12 +1253,10 @@
     }
     ctx.restore();
 
-    // 4. Bordel (překážky)
     state.clutter.forEach((c) => {
       if (!c.cleared) window.CartoonArt.drawClutter(ctx, c);
     });
 
-    // 5. Sebratelné předměty
     const drawPickup = (it, icon, glowColor) => {
       if (it.taken) return;
       const bob = Math.sin(state.time * 4 + it.x) * 4;
@@ -1326,15 +1283,11 @@
     drawPickup(state.items.clue2, '🧲', 'rgba(251, 191, 36, 0.38)');
     drawPickup(state.items.clue3, '📜', 'rgba(167, 139, 250, 0.42)');
     drawPickup(state.items.tuna, '🐟', 'rgba(56, 189, 248, 0.42)');
-    if (state.items.key.visible) {
-      drawPickup(state.items.key, '🔑', 'rgba(52, 211, 153, 0.45)');
-    }
+    if (state.items.key.visible) drawPickup(state.items.key, '🔑', 'rgba(52, 211, 153, 0.45)');
 
-    // 6. Vykreslení všech postav, koček a oveček seřazených podle Y (hloubka)
     const entities = [];
     state.cats.forEach((cat) => entities.push({ y: cat.y, draw: () => window.CartoonArt.drawCat(ctx, cat, state.time) }));
     state.sheep.forEach((s) => entities.push({ y: s.y, draw: () => window.CartoonArt.drawSheep(ctx, s, state.time) }));
-
     Object.values(state.chars).forEach((ch) => {
       entities.push({
         y: ch.y,
@@ -1348,7 +1301,6 @@
           }),
       });
     });
-
     entities.push({
       y: state.ondra.y,
       draw: () =>
@@ -1360,24 +1312,18 @@
           label: state.ondra.calmTimer > 0 ? `Ondra (klid ${Math.ceil(state.ondra.calmTimer)}s)` : 'Ondra',
         }),
     });
-
     if (state.anicka.released) {
       entities.push({
         y: state.anicka.y,
         draw: () =>
           window.CartoonArt.drawCharacter(ctx, 'anicka', state.anicka.x, state.anicka.y, {
-            time: state.time,
-            moving: true,
-            facingX: -1,
-            label: 'Anička 🎉',
+            time: state.time, moving: true, facingX: -1, label: 'Anička 🎉',
           }),
       });
     }
-
     entities.sort((a, b) => a.y - b.y);
     entities.forEach((e) => e.draw());
 
-    // 7. Částice
     state.particles.forEach((pt) => {
       ctx.fillStyle = pt.color;
       ctx.globalAlpha = Math.max(0, pt.ttl * 1.4);
@@ -1387,7 +1333,6 @@
       ctx.globalAlpha = 1;
     });
 
-    // 8. Efekt zhasnutých pojistek (tma v domě s baterkou kolem aktivní postavy)
     if (state.lightsOff) {
       const p = getActiveChar();
       const grad = ctx.createRadialGradient(p.x, p.y, 45, p.x, p.y, 240);
@@ -1397,7 +1342,7 @@
       ctx.fillRect(466, 24, WORLD_W - 490, WORLD_H - 48);
     }
 
-    // 9. Komiksové bubliny s hláškami
+    // Komiksové bubliny (oříznuté dovnitř viditelné obrazovky, aby nikdy neutekly mimo x=0)
     state.bubbles.forEach((b) => {
       let bx = b.x;
       let by = b.y;
@@ -1410,10 +1355,14 @@
       }
       ctx.save();
       ctx.font = '700 12.5px "Segoe UI", sans-serif';
-      const padX = 11;
-      const w = Math.min(280, ctx.measureText(b.text).width + padX * 2);
-      const alpha = Math.min(1, b.ttl * 2);
-      ctx.globalAlpha = alpha;
+      const maxBubbleW = Math.min(280, visibleW - 28);
+      const w = Math.min(maxBubbleW, ctx.measureText(b.text).width + 22);
+      const minX = camX + w / 2 + 12;
+      const maxX = camX + visibleW - w / 2 - 12;
+      if (minX <= maxX) bx = Math.max(minX, Math.min(maxX, bx));
+      by = Math.max(camY + 62, by);
+
+      ctx.globalAlpha = Math.min(1, b.ttl * 2);
       ctx.fillStyle = b.color || '#ffffff';
       ctx.strokeStyle = '#1e293b';
       ctx.lineWidth = 2;
@@ -1429,19 +1378,15 @@
       ctx.restore();
     });
 
-    // 10. Šipka nápovědy k dalšímu cíli
     if (showHintArrow && !state.won) {
       const p = getActiveChar();
       const goal = getNextObjectivePoint();
       const dx = goal.x - p.x;
       const dy = goal.y - p.y;
-      const d = Math.hypot(dx, dy);
-      if (d > 110) {
+      if (Math.hypot(dx, dy) > 110) {
         const ang = Math.atan2(dy, dx);
-        const ax = p.x + Math.cos(ang) * 58;
-        const ay = p.y + Math.sin(ang) * 58;
         ctx.save();
-        ctx.translate(ax, ay);
+        ctx.translate(p.x + Math.cos(ang) * 58, p.y + Math.sin(ang) * 58);
         ctx.rotate(ang);
         ctx.fillStyle = '#fbbf24';
         ctx.strokeStyle = '#1e293b';
@@ -1460,7 +1405,6 @@
 
     ctx.restore();
 
-    // 11. Konfety v obrazovkových souřadnicích
     if (state.confetti.length > 0) {
       state.confetti.forEach((cf) => {
         ctx.save();
@@ -1484,8 +1428,15 @@
   }
 
   function resize() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewScale = computeViewScale();
+    canvas.width = Math.round(viewW * dpr);
+    canvas.height = Math.round(viewH * dpr);
+    canvas.style.width = `${viewW}px`;
+    canvas.style.height = `${viewH}px`;
+    syncResponsiveControls();
   }
 
   function renderAllPortraits() {
@@ -1495,16 +1446,23 @@
   }
 
   function startNewGame() {
+    window.SoundFX.unlock();
     state = createInitialState();
+    hudCache = {};
     moveTarget = null;
+    tapRipple = null;
+
     startOverlay.classList.add('hidden');
     victoryOverlay.classList.add('hidden');
     keypadOverlay.classList.add('hidden');
     helpOverlay.classList.add('hidden');
     hudTop.classList.remove('hidden');
     hudBottom.classList.remove('hidden');
-    questPanel.classList.remove('hidden');
-    if (isTouchDevice) touchControls.classList.remove('hidden');
+
+    // Na mobilu/úzkých obrazovkách začne panel úkolů sbalený, aby nezakrýval hru
+    questPanelOpen = !isMobileLayout();
+    syncQuestPanelVisibility();
+    syncResponsiveControls();
 
     document.querySelectorAll('.char-card').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.char === 'tomas');
@@ -1512,7 +1470,7 @@
 
     addBubble('tomas', 'Dobře, najdeme Aničku! Ondro, připrav se!', 3.2, '#fef3c7');
     addBubble('ondra', 'Hodně štěstí! Kočky i bordel jsou připravené!', 3.6, '#ccfbf1');
-    updateHUD();
+    updateHUD(true);
 
     if (!running) {
       running = true;
@@ -1521,7 +1479,7 @@
     }
   }
 
-  // Ovládání klávesnicí
+  // Klávesnice
   window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
     if (!state) return;
@@ -1550,32 +1508,36 @@
     keys[e.code] = false;
   });
 
-  // Klik / ťuknutí na plátno pro pohyb
+  // Ťuknutí / kliknutí na mapu (pohyb + přímá interakce při ťuknutí na blízký cíl)
   canvas.addEventListener('pointerdown', (e) => {
+    window.SoundFX.unlock();
     if (!state || state.won) return;
     if (!startOverlay.classList.contains('hidden') || !keypadOverlay.classList.contains('hidden')) return;
 
     const rect = canvas.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
+    const { camX, camY } = getCameraBounds();
+    const wx = sx / viewScale + camX;
+    const wy = sy / viewScale + camY;
 
-    let camX = state.camera.x - canvas.width / 2;
-    let camY = state.camera.y - canvas.height / 2;
-    if (WORLD_W > canvas.width) camX = Math.max(0, Math.min(WORLD_W - canvas.width, camX));
-    else camX = (WORLD_W - canvas.width) / 2;
-    if (WORLD_H > canvas.height) camY = Math.max(0, Math.min(WORLD_H - canvas.height, camY));
-    else camY = (WORLD_H - canvas.height) / 2;
+    const nearAct = findNearestInteraction();
+    if (nearAct && nearAct.canDo && nearAct.target && dist({ x: wx, y: wy }, nearAct.target) < 58) {
+      performAction();
+      return;
+    }
 
-    moveTarget = { x: sx + camX, y: sy + camY };
+    moveTarget = { x: wx, y: wy };
+    tapRipple = { x: wx, y: wy, ttl: 0.45 };
   });
 
-  // Virtuální joystick pro mobil
+  // Virtuální joystick
   let joyPointerId = null;
   function updateJoystick(clientX, clientY) {
     const r = joystickZone.getBoundingClientRect();
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
-    const maxR = 34;
+    const maxR = Math.min(34, r.width * 0.34);
     let dx = clientX - cx;
     let dy = clientY - cy;
     const d = Math.hypot(dx, dy);
@@ -1588,6 +1550,7 @@
   }
 
   joystickZone.addEventListener('pointerdown', (e) => {
+    window.SoundFX.unlock();
     joyPointerId = e.pointerId;
     joystickZone.setPointerCapture(e.pointerId);
     updateJoystick(e.clientX, e.clientY);
@@ -1607,20 +1570,27 @@
   touchActionBtn.addEventListener('click', performAction);
   actionPromptBtn.addEventListener('click', performAction);
 
-  // Přepínání postav kliknutím
   document.querySelectorAll('.char-card').forEach((btn) => {
-    btn.addEventListener('click', () => switchCharacter(btn.dataset.char));
+    btn.addEventListener('click', () => {
+      window.SoundFX.unlock();
+      switchCharacter(btn.dataset.char);
+    });
   });
 
-  // Ovládací tlačítka UI
   document.getElementById('startGameBtn').addEventListener('click', startNewGame);
   document.getElementById('playAgainBtn').addEventListener('click', startNewGame);
   document.getElementById('closeKeypadBtn').addEventListener('click', () => keypadOverlay.classList.add('hidden'));
   document.getElementById('helpBtn').addEventListener('click', () => helpOverlay.classList.remove('hidden'));
   document.getElementById('closeHelpBtn').addEventListener('click', () => helpOverlay.classList.add('hidden'));
   document.getElementById('resumeFromHelpBtn').addEventListener('click', () => helpOverlay.classList.add('hidden'));
+
+  questToggleBtn.addEventListener('click', () => {
+    questPanelOpen = !questPanelOpen;
+    syncQuestPanelVisibility();
+  });
   document.getElementById('questCollapseBtn').addEventListener('click', () => {
-    questPanel.classList.toggle('collapsed');
+    questPanelOpen = false;
+    syncQuestPanelVisibility();
   });
 
   const hintToggleBtn = document.getElementById('hintToggleBtn');
@@ -1656,7 +1626,12 @@
     }
   });
 
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) lastFrame = 0;
+  });
+
   window.addEventListener('resize', resize);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
   resize();
   renderAllPortraits();
 })();
