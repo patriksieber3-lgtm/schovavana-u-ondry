@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231e2430'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23f59e0b'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='28'%3E%F0%9F%94%90%3C/text%3E%3C/svg%3E" />
-  <title>Schovávaná u Ondry: Tajemství sklepa</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231e2430'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23f59e0b'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='28'%3E%F0%9F%90%B1%3C/text%3E%3C/svg%3E" />
+  <title>Schovávaná u Ondry 1 & 2: Obrana kočičího království</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -22,6 +22,7 @@
           <span class="pill-icon">⏱</span>
           <span id="timerDisplay">00:00</span>
         </div>
+        <div class="pill shield-pill hidden" id="shieldPill" title="Štíty kočičího pelíšku">🛡️ 3/3</div>
         <div class="pill room-pill" id="roomName">Zahrada</div>
       </div>
 
@@ -34,16 +35,18 @@
       </div>
     </header>
 
-    <!-- Samostatný řádek pro upozornění (neposouvá tlačítka v horní liště) -->
+    <!-- Samostatný řádek pro upozornění -->
     <div id="alertBannerRow" class="hidden" aria-live="polite">
+      <div class="pill danger-pill hidden" id="burglarAlert">🚨 Zloděj krade kočku! Zastav ho!</div>
+      <div class="pill siren-pill hidden" id="sirenAlert">📢 Alarm se aktivuje za 30 s – braň pelíšek!</div>
       <div class="pill alert-pill hidden" id="sheepAlert">🐑 Ovečky utekly! Přepni na Patrika</div>
-      <div class="pill dark-pill hidden" id="darkAlert">💡 Ondra shodil pojistky!</div>
+      <div class="pill dark-pill hidden" id="darkAlert">💡 Vypadly pojistky!</div>
     </div>
 
-    <!-- Panel úkolů (na mobilu výchozí sbalený pod tlačítkem 📋) -->
+    <!-- Panel úkolů -->
     <aside id="questPanel" class="hidden">
       <div class="quest-header">
-        <span>📋 Úkoly schovávané</span>
+        <span id="questTitle">📋 Úkoly</span>
         <button id="questCollapseBtn" class="tiny-btn" aria-label="Zavřít úkoly">✕</button>
       </div>
       <ul id="questList"></ul>
@@ -57,7 +60,7 @@
           <canvas class="portrait-canvas" data-portrait="tomas" width="56" height="56"></canvas>
           <div class="char-info">
             <div class="char-name">Tomáš</div>
-            <div class="char-role">Silák & kritik</div>
+            <div class="char-role">Silák & opravy</div>
           </div>
         </button>
 
@@ -78,6 +81,15 @@
             <div class="char-role">Pohodář & ovce</div>
           </div>
         </button>
+
+        <button class="char-card hidden" id="anickaCard" data-char="anicka" aria-label="Přepnout na Aničku">
+          <span class="key-badge">4</span>
+          <canvas class="portrait-canvas" data-portrait="anicka" width="56" height="56"></canvas>
+          <div class="char-info">
+            <div class="char-name">Anička</div>
+            <div class="char-role">Rychlá & kočky</div>
+          </div>
+        </button>
       </div>
 
       <div class="action-hint-bar" id="actionPromptBar">
@@ -88,7 +100,7 @@
       </div>
     </footer>
 
-    <!-- Mobilní dotykové ovládání s kontextovým štítkem akce -->
+    <!-- Mobilní dotykové ovládání -->
     <div id="touchControls" class="hidden">
       <div id="joystickZone" aria-label="Směrový ovladač">
         <div id="joystickBase">
@@ -101,59 +113,73 @@
       </div>
     </div>
 
-    <!-- Úvodní obrazovka -->
+    <!-- Úvodní obrazovka s výběrem kapitoly -->
     <div id="startOverlay" class="overlay">
       <div class="modal-card start-card">
         <div class="modal-body-scroll">
-          <div class="badge-tag">Velká domácí schovávaná</div>
+          <div class="badge-tag">Velká domácí sága u Ondry</div>
           <h1>Schovávaná u Ondry</h1>
-          <p class="subtitle">
-            Kamarádka Anička se dobrovolně schovala v Ondrově sklepě. Najděte ji! Ondra klade
-            překážky a po celém domě má <strong>kočky a pořádný bordel</strong>.
-          </p>
 
-          <div class="cast-grid">
+          <div class="chapter-picker" id="chapterPicker">
+            <button class="chapter-btn active" data-chapter="2">
+              <div class="chapter-badge">NOVÉ · Delší & těžší</div>
+              <strong>🐱 Kapitola 2: Obrana koček</strong>
+              <span>Zloději chtějí ukrást 5 Ondrových koček! 4 postavy, 3 fáze, oprava okna, 4-místný alarm a 30s finální obrana.</span>
+            </button>
+            <button class="chapter-btn" data-chapter="1">
+              <div class="chapter-badge classic">Klasika</div>
+              <strong>🔐 Kapitola 1: Tajemství sklepa</strong>
+              <span>Původní domácí schovávaná – najdi 3 číslice kódu, nakrm kočky, zažeň ovečky a najdi Aničku ve sklepě.</span>
+            </button>
+          </div>
+
+          <div class="cast-grid cast-5" id="castGrid">
             <div class="cast-item">
-              <canvas class="portrait-canvas" data-portrait="tomas" width="60" height="60"></canvas>
+              <canvas class="portrait-canvas" data-portrait="tomas" width="54" height="54"></canvas>
               <strong>Tomáš</strong>
-              <span>Odsouvá těžký bordel a u toho Ondru odsuzuje.</span>
+              <span>Odsouvá bordel, bední okna a vyhání zloděje.</span>
             </div>
             <div class="cast-item">
-              <canvas class="portrait-canvas" data-portrait="klara" width="60" height="60"></canvas>
+              <canvas class="portrait-canvas" data-portrait="klara" width="54" height="54"></canvas>
               <strong>Klára</strong>
-              <span>Mediační služba (MPS). Domluví Ondrovi i rozluští šifru.</span>
+              <span>MPS: domluví Ondrovi, zpacifikuje zloděje a luští šifry.</span>
             </div>
             <div class="cast-item">
-              <canvas class="portrait-canvas" data-portrait="patrik" width="60" height="60"></canvas>
+              <canvas class="portrait-canvas" data-portrait="patrik" width="54" height="54"></canvas>
               <strong>Patrik</strong>
-              <span>Poflakuje se venku, ale zahání uprchlé ovečky do ohrady!</span>
+              <span>Zahání ovečky pro klíče a uklidní nervózní kočky.</span>
             </div>
             <div class="cast-item">
-              <canvas class="portrait-canvas" data-portrait="ondra" width="60" height="60"></canvas>
+              <canvas class="portrait-canvas" data-portrait="anicka" width="54" height="54"></canvas>
+              <strong>Anička</strong>
+              <span>Nejrychlejší! Láká kočky do pelíšku a běhá za zloději.</span>
+            </div>
+            <div class="cast-item">
+              <canvas class="portrait-canvas" data-portrait="ondra" width="54" height="54"></canvas>
               <strong>Ondra</strong>
-              <span>Klade překážky a shazuje pojistky. Po mediaci chilluje u jezírka.</span>
+              <span>V 1. dílu škodí, ve 2. dílu hlídá kočičí pelíšek!</span>
             </div>
           </div>
 
           <div class="controls-preview">
-            <span><strong>Pohyb:</strong> Joystick / Ťuk na mapu / WASD</span>
-            <span><strong>Akce:</strong> Tlačítko AKCE / Mezerník</span>
-            <span><strong>Postavy:</strong> Karty dole / 1–3</span>
+            <span><strong>Pohyb:</strong> Joystick / Ťuk / WASD</span>
+            <span><strong>Akce:</strong> AKCE / Mezerník / E</span>
+            <span><strong>Postavy:</strong> Karty dole / 1–4</span>
           </div>
         </div>
 
         <div class="modal-sticky-footer">
-          <button id="startGameBtn" class="primary-btn">▶ Spustit schovávanou</button>
+          <button id="startGameBtn" class="primary-btn">▶ Spustit Kapitolu 2: Obrana koček</button>
         </div>
       </div>
     </div>
 
-    <!-- Modál kódového zámku u sklepa -->
+    <!-- Modál kódového zámku / alarmu (podporuje 3 i 4 číslice) -->
     <div id="keypadOverlay" class="overlay hidden">
       <div class="modal-card keypad-card">
         <button class="close-x" id="closeKeypadBtn" aria-label="Zavřít">✕</button>
-        <h2>🔐 Zámek dveří do sklepa</h2>
-        <p class="keypad-sub">Zadej 3-místný kód z nalezených nápověd:</p>
+        <h2 id="keypadTitle">🔐 Zámek dveří do sklepa</h2>
+        <p class="keypad-sub" id="keypadSub">Zadej kód z nalezených nápověd:</p>
 
         <div class="clue-strip" id="keypadClues"></div>
         <div class="code-display" id="codeDisplay">_ _ _</div>
@@ -181,16 +207,28 @@
       <div class="modal-card help-card">
         <button class="close-x" id="closeHelpBtn" aria-label="Zavřít">✕</button>
         <div class="modal-body-scroll">
-          <h2>📖 Jak najít Aničku</h2>
-          <ol class="help-steps">
-            <li><strong>3 číslice kódu:</strong> v obýváku (Tomáš odsune bordel), v kuchyni u lednice (Tomáš odsune krabice) a na šifře v chodbě (rozluští Klára).</li>
-            <li><strong>Klíč od zámku:</strong> až utečou ovečky, přepni na <strong>Patrika</strong> a zažeň všechny 3 zpět do ohrady – v ohradě se objeví klíč!</li>
-            <li><strong>Kočičí zátaras:</strong> vezmi v kuchyni <strong>tuňáka</strong> a polož ho k misce v chodbě, aby tři mlsné kočky pustily cestu ke sklepu.</li>
-            <li><strong>Kroť Ondru:</strong> když klade bordel nebo shazuje pojistky, pošli na něj <strong>Kláru</strong> – mediační rozhovor ho pošle na pauzu k jezírku!</li>
-          </ol>
+          <h2 id="helpTitle">📖 Nápověda</h2>
+          <ol class="help-steps" id="helpSteps"></ol>
         </div>
-        <div class="modal-sticky-footer">
+        <div class="modal-sticky-footer help-actions">
+          <button id="backToMenuBtn" class="secondary-btn">🏠 Výběr kapitoly</button>
           <button id="resumeFromHelpBtn" class="primary-btn">Zpět do hry</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Obrazovka prohry (Kapitola 2 – když dojdou štíty) -->
+    <div id="defeatOverlay" class="overlay hidden">
+      <div class="modal-card">
+        <div class="badge-tag danger-tag">😿 Zloději přemohli obranu!</div>
+        <h1>Kočky utekly do úkrytu!</h1>
+        <p class="subtitle">
+          Zloději třikrát prorazili přes branku – Ondrovy kočky jsou sice v bezpečí na stromech,
+          ale alarm se nepodařilo spustit včas. Zkus zabednit okno Tomášem a zdržovat zloděje Klárou!
+        </p>
+        <div class="modal-sticky-footer victory-actions">
+          <button id="defeatMenuBtn" class="secondary-btn">🏠 Výběr kapitoly</button>
+          <button id="retryChapterBtn" class="primary-btn">🔄 Zkusit znovu</button>
         </div>
       </div>
     </div>
@@ -199,16 +237,16 @@
     <div id="victoryOverlay" class="overlay hidden">
       <div class="modal-card victory-card">
         <div class="modal-body-scroll">
-          <div class="badge-tag success-tag">🎉 Schovávaná vyhrána!</div>
-          <h1>Anička je nalezena!</h1>
-          <p class="victory-quote">„Konečně! Už mi tu dole došly křupky a jedna kočka mi usnula na botě!“</p>
+          <div class="badge-tag success-tag" id="victoryBadge">🎉 Vyhráno!</div>
+          <h1 id="victoryHeading">Vítězství!</h1>
+          <p class="victory-quote" id="victoryQuote"></p>
 
           <div class="victory-portraits">
-            <canvas class="portrait-canvas" data-portrait="anicka" width="56" height="56"></canvas>
-            <canvas class="portrait-canvas" data-portrait="tomas" width="56" height="56"></canvas>
-            <canvas class="portrait-canvas" data-portrait="klara" width="56" height="56"></canvas>
-            <canvas class="portrait-canvas" data-portrait="patrik" width="56" height="56"></canvas>
-            <canvas class="portrait-canvas" data-portrait="ondra" width="56" height="56"></canvas>
+            <canvas class="portrait-canvas" data-portrait="anicka" width="54" height="54"></canvas>
+            <canvas class="portrait-canvas" data-portrait="tomas" width="54" height="54"></canvas>
+            <canvas class="portrait-canvas" data-portrait="klara" width="54" height="54"></canvas>
+            <canvas class="portrait-canvas" data-portrait="patrik" width="54" height="54"></canvas>
+            <canvas class="portrait-canvas" data-portrait="ondra" width="54" height="54"></canvas>
           </div>
 
           <div class="stats-grid" id="victoryStats"></div>
@@ -216,8 +254,10 @@
         </div>
 
         <div class="modal-sticky-footer victory-actions">
+          <button id="nextChapterBtn" class="primary-btn hidden">▶ Pokračovat na Kapitolu 2</button>
           <button id="shareResultBtn" class="secondary-btn">📋 Zkopírovat výsledek</button>
           <button id="playAgainBtn" class="primary-btn">🔄 Hrát znovu</button>
+          <button id="victoryMenuBtn" class="secondary-btn">🏠 Menu</button>
         </div>
       </div>
     </div>
@@ -225,6 +265,7 @@
 
   <script src="audio.js"></script>
   <script src="characters.js"></script>
+  <script src="chapter2.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

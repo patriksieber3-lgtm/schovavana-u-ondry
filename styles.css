@@ -6,6 +6,7 @@
   --muted: #b9c0d0;
   --accent: #f59e0b;
   --green: #34d399;
+  --danger: #ef4444;
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -52,7 +53,7 @@ html, body {
   display: none !important;
 }
 
-/* Horní HUD - vždy jedna čistá řádka bez přetékání */
+/* Horní HUD - jednořádkový */
 #hud-top {
   position: fixed;
   top: calc(10px + var(--safe-top));
@@ -79,9 +80,9 @@ html, body {
   background: var(--panel);
   border: 1px solid var(--panel-border);
   backdrop-filter: blur(8px);
-  padding: 7px 12px;
+  padding: 7px 11px;
   border-radius: 999px;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -90,14 +91,26 @@ html, body {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
 }
 
+.shield-pill {
+  color: #a7f3d0;
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+.shield-pill.low {
+  color: #fecaca;
+  border-color: #f87171;
+  background: rgba(153, 27, 27, 0.9);
+  animation: pulseBadge 1s infinite;
+}
+
 .room-pill {
   color: #fde68a;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 210px;
+  max-width: 190px;
 }
 
-/* Samostatný řádek upozornění pod horní lištou */
+/* Samostatný řádek upozornění */
 #alertBannerRow {
   position: fixed;
   top: calc(60px + var(--safe-top));
@@ -106,9 +119,27 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   pointer-events: none;
   z-index: 22;
+}
+
+.danger-pill {
+  background: rgba(220, 38, 38, 0.95);
+  border-color: #fecaca;
+  color: #fff;
+  animation: pulseBadge 0.8s infinite;
+  font-size: 12.5px;
+  padding: 6px 12px;
+}
+
+.siren-pill {
+  background: rgba(180, 83, 9, 0.96);
+  border-color: #fde047;
+  color: #fef9c3;
+  animation: pulseBadge 0.9s infinite;
+  font-size: 13px;
+  padding: 6px 14px;
 }
 
 .alert-pill {
@@ -116,8 +147,8 @@ html, body {
   border-color: #fde68a;
   color: #fff;
   animation: pulseBadge 1.2s infinite;
-  font-size: 12.5px;
-  padding: 6px 12px;
+  font-size: 12px;
+  padding: 5px 11px;
 }
 
 .dark-pill {
@@ -125,8 +156,8 @@ html, body {
   border-color: #c7d2fe;
   color: #fff;
   animation: pulseBadge 1.2s infinite;
-  font-size: 12.5px;
-  padding: 6px 12px;
+  font-size: 12px;
+  padding: 5px 11px;
 }
 
 @keyframes pulseBadge {
@@ -144,9 +175,9 @@ html, body {
 .inv-chip {
   background: var(--panel);
   border: 1px solid var(--panel-border);
-  padding: 6px 9px;
+  padding: 6px 8px;
   border-radius: 11px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -180,10 +211,6 @@ html, body {
   transition: transform 0.12s, background 0.15s;
 }
 
-.icon-btn:hover {
-  background: rgba(45, 55, 72, 0.95);
-}
-
 .icon-btn:active {
   transform: scale(0.94);
 }
@@ -198,7 +225,7 @@ html, body {
   position: fixed;
   top: calc(64px + var(--safe-top));
   right: calc(10px + var(--safe-right));
-  width: min(276px, calc(100vw - 20px));
+  width: min(286px, calc(100vw - 20px));
   max-height: calc(100dvh - 180px);
   overflow-y: auto;
   background: rgba(20, 25, 36, 0.95);
@@ -240,7 +267,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 12.2px;
   line-height: 1.35;
 }
 
@@ -273,7 +300,7 @@ html, body {
 
 .char-switcher {
   display: flex;
-  gap: 8px;
+  gap: 7px;
   pointer-events: auto;
 }
 
@@ -283,7 +310,7 @@ html, body {
   align-items: center;
   gap: 8px;
   min-height: 50px;
-  padding: 5px 12px 5px 7px;
+  padding: 5px 11px 5px 7px;
   background: var(--panel);
   border: 2px solid var(--panel-border);
   border-radius: 16px;
@@ -339,13 +366,13 @@ html, body {
 }
 
 .char-name {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .char-role {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -359,12 +386,12 @@ html, body {
   align-items: center;
   gap: 10px;
   min-height: 48px;
-  padding: 10px 16px;
+  padding: 10px 15px;
   border-radius: 16px;
   border: 2px solid var(--panel-border);
   background: var(--panel);
   color: var(--text);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
   backdrop-filter: blur(8px);
@@ -389,7 +416,7 @@ html, body {
 /* Mobilní dotykové ovládání */
 #touchControls {
   position: fixed;
-  bottom: calc(74px + var(--safe-bottom));
+  bottom: calc(76px + var(--safe-bottom));
   left: calc(14px + var(--safe-left));
   right: calc(14px + var(--safe-right));
   display: none;
@@ -404,8 +431,8 @@ html, body {
 }
 
 #joystickZone {
-  width: 112px;
-  height: 112px;
+  width: 110px;
+  height: 110px;
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -414,8 +441,8 @@ html, body {
 }
 
 #joystickBase {
-  width: 98px;
-  height: 98px;
+  width: 96px;
+  height: 96px;
   border-radius: 50%;
   background: rgba(15, 23, 42, 0.56);
   border: 2px solid rgba(255, 255, 255, 0.3);
@@ -426,8 +453,8 @@ html, body {
 }
 
 #joystickKnob {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: rgba(245, 158, 11, 0.88);
   border: 2px solid #fef3c7;
@@ -439,12 +466,12 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
+  gap: 7px;
   pointer-events: none;
 }
 
 .mobile-action-label {
-  max-width: 185px;
+  max-width: 190px;
   background: rgba(15, 23, 42, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.2);
   color: #f8fafc;
@@ -475,7 +502,6 @@ html, body {
   pointer-events: auto;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
   cursor: pointer;
-  transition: transform 0.1s, background 0.15s, border-color 0.15s;
 }
 
 .touch-action-btn.ready {
@@ -489,16 +515,16 @@ html, body {
   transform: scale(0.92);
 }
 
-/* Modály (scrollovatelné s pevně viditelným tlačítkem dole) */
+/* Modály & výběr kapitoly */
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(11, 15, 25, 0.8);
+  background: rgba(11, 15, 25, 0.82);
   backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
+  padding: calc(10px + var(--safe-top)) calc(10px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left));
   z-index: 40;
   touch-action: pan-y;
 }
@@ -506,14 +532,14 @@ html, body {
 .modal-card {
   position: relative;
   width: 100%;
-  max-width: 660px;
-  max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));
+  max-width: 700px;
+  max-height: calc(100dvh - 20px - var(--safe-top) - var(--safe-bottom));
   display: flex;
   flex-direction: column;
   background: linear-gradient(160deg, #252c3d 0%, #191e2b 100%);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 22px;
-  padding: 20px 22px 16px;
+  padding: 18px 20px 14px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   text-align: center;
   overflow: hidden;
@@ -529,9 +555,63 @@ html, body {
 
 .modal-sticky-footer {
   flex-shrink: 0;
-  padding-top: 12px;
+  padding-top: 10px;
   margin-top: 8px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.chapter-picker {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.chapter-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.chapter-btn.active {
+  border-color: var(--accent);
+  background: rgba(245, 158, 11, 0.16);
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
+}
+
+.chapter-btn strong {
+  font-size: 14px;
+  color: #fff;
+}
+
+.chapter-btn span {
+  font-size: 11.5px;
+  line-height: 1.32;
+  color: var(--muted);
+}
+
+.chapter-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ea580c;
+  color: #fff;
+}
+
+.chapter-badge.classic {
+  background: #334155;
+  color: #cbd5e1;
 }
 
 .badge-tag {
@@ -541,7 +621,7 @@ html, body {
   background: rgba(245, 158, 11, 0.2);
   border: 1px solid rgba(245, 158, 11, 0.5);
   color: #fde68a;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   text-transform: uppercase;
   margin-bottom: 6px;
@@ -553,51 +633,57 @@ html, body {
   color: #a7f3d0;
 }
 
+.danger-tag {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.6);
+  color: #fecaca;
+}
+
 .modal-card h1 {
-  font-size: clamp(22px, 4.5vw, 34px);
-  margin-bottom: 6px;
+  font-size: clamp(21px, 4.2vw, 32px);
+  margin-bottom: 8px;
   color: #fff;
 }
 
 .modal-card h2 {
-  font-size: 20px;
+  font-size: 19px;
   margin-bottom: 10px;
-  padding-right: 42px;
+  padding-right: 44px;
 }
 
 .subtitle {
   color: #d1d5db;
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.45;
   margin-bottom: 12px;
 }
 
 .cast-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-bottom: 12px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  margin-bottom: 10px;
 }
 
 .cast-item {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 14px;
-  padding: 9px 7px;
+  border-radius: 13px;
+  padding: 8px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .cast-item strong {
-  font-size: 13.5px;
+  font-size: 12.5px;
   color: #fef3c7;
 }
 
 .cast-item span {
-  font-size: 11.5px;
-  line-height: 1.3;
+  font-size: 10.5px;
+  line-height: 1.28;
   color: var(--muted);
 }
 
@@ -606,10 +692,10 @@ html, body {
   justify-content: center;
   flex-wrap: wrap;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: #cbd5e1;
   background: rgba(0, 0, 0, 0.24);
-  padding: 8px 12px;
+  padding: 7px 11px;
   border-radius: 10px;
 }
 
@@ -617,21 +703,16 @@ html, body {
   min-height: 46px;
   border: none;
   border-radius: 14px;
-  padding: 12px 24px;
-  font-size: 15.5px;
+  padding: 11px 20px;
+  font-size: 15px;
   font-weight: 800;
   cursor: pointer;
-  transition: transform 0.12s, filter 0.15s;
 }
 
 .primary-btn {
   background: linear-gradient(135deg, #f59e0b, #ea580c);
   color: #fff;
   box-shadow: 0 8px 22px rgba(234, 88, 12, 0.38);
-}
-
-.primary-btn:active {
-  transform: scale(0.97);
 }
 
 .secondary-btn {
@@ -660,19 +741,19 @@ html, body {
   justify-content: center;
 }
 
-/* Zámek sklepa */
+/* Zámek / Alarm */
 .keypad-card {
-  max-width: 370px;
+  max-width: 380px;
   overflow-y: auto;
 }
 
 .keypad-card h2 {
   padding-right: 44px;
-  padding-left: 24px;
+  padding-left: 20px;
 }
 
 .keypad-sub {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--muted);
   margin-bottom: 10px;
 }
@@ -688,9 +769,9 @@ html, body {
 .clue-note {
   background: #fef3c7;
   color: #1f2937;
-  padding: 5px 9px;
+  padding: 5px 8px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
 }
 
@@ -701,8 +782,8 @@ html, body {
 
 .code-display {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 30px;
-  letter-spacing: 10px;
+  font-size: 28px;
+  letter-spacing: 8px;
   padding: 10px;
   background: #0f172a;
   border: 2px solid #334155;
@@ -725,8 +806,8 @@ html, body {
 }
 
 .keypad-grid button {
-  min-height: 50px;
-  padding: 12px;
+  min-height: 48px;
+  padding: 11px;
   font-size: 20px;
   font-weight: 800;
   border-radius: 12px;
@@ -747,7 +828,7 @@ html, body {
 
 /* Nápověda */
 .help-card {
-  max-width: 520px;
+  max-width: 540px;
   text-align: left;
 }
 
@@ -760,23 +841,28 @@ html, body {
   padding-left: 20px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  font-size: 14px;
-  line-height: 1.48;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.45;
   color: #e5e7eb;
 }
 
-.help-card .primary-btn {
-  display: block;
-  width: 100%;
+.help-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.help-actions button {
+  flex: 1;
 }
 
 /* Vítězství */
 .victory-quote {
   font-style: italic;
   color: #fde68a;
-  font-size: 15px;
-  margin-bottom: 12px;
+  font-size: 14.5px;
+  margin-bottom: 10px;
 }
 
 .victory-portraits {
@@ -784,7 +870,7 @@ html, body {
   justify-content: center;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .stats-grid {
@@ -798,17 +884,17 @@ html, body {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
-  padding: 9px 10px;
+  padding: 8px 10px;
 }
 
 .stat-val {
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 800;
   color: #fbbf24;
 }
 
 .stat-label {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--muted);
 }
 
@@ -821,19 +907,15 @@ html, body {
 
 .share-feedback {
   margin-top: 6px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--green);
   min-height: 16px;
 }
 
-/* === MOBILNÍ A KOMPAKTNÍ OBRAZOVKY (Portrait i Landscape) === */
+/* === MOBILNÍ A KOMPAKTNÍ OBRAZOVKY === */
 @media (max-width: 900px), (max-height: 520px), (pointer: coarse) {
   .action-hint-bar {
     display: none;
-  }
-
-  #touchControls.visible {
-    display: flex;
   }
 
   .key-badge {
@@ -841,16 +923,16 @@ html, body {
   }
 }
 
-/* Úzký mobil na výšku (např. 360px - 680px) */
+/* Mobil na výšku (360px - 680px) */
 @media (max-width: 680px) {
   #hud-top {
     top: calc(8px + var(--safe-top));
-    gap: 6px;
+    gap: 5px;
   }
 
   .pill {
-    padding: 6px 10px;
-    font-size: 12.5px;
+    padding: 5px 9px;
+    font-size: 12px;
   }
 
   .room-pill {
@@ -859,21 +941,22 @@ html, body {
 
   .inventory-bar {
     position: fixed;
-    top: calc(58px + var(--safe-top));
-    left: calc(10px + var(--safe-left));
-    right: calc(10px + var(--safe-right));
+    top: calc(56px + var(--safe-top));
+    left: calc(8px + var(--safe-left));
+    right: calc(8px + var(--safe-right));
     justify-content: center;
+    flex-wrap: wrap;
     pointer-events: none;
     z-index: 21;
   }
 
   .inv-chip {
-    padding: 4px 8px;
-    font-size: 11.5px;
+    padding: 4px 7px;
+    font-size: 11px;
   }
 
   #alertBannerRow {
-    top: calc(90px + var(--safe-top));
+    top: calc(88px + var(--safe-top));
   }
 
   #questPanel {
@@ -888,64 +971,81 @@ html, body {
   .char-switcher {
     width: 100%;
     justify-content: center;
-    gap: 6px;
+    gap: 5px;
   }
 
   .char-card {
     flex: 1 1 0;
+    flex-direction: column;
     justify-content: center;
-    padding: 5px 6px;
-    gap: 6px;
+    align-items: center;
+    padding: 4px 4px;
+    gap: 2px;
     min-width: 0;
+    min-height: 54px;
   }
 
   .char-card .portrait-canvas {
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
   }
 
   .char-name {
-    font-size: 13px;
+    font-size: 11.5px;
   }
 
   .char-role {
     display: none;
   }
 
+  #touchControls {
+    bottom: calc(74px + var(--safe-bottom));
+  }
+
+  .chapter-picker {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
   .cast-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 7px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
   }
 
   .cast-item .portrait-canvas {
-    width: 48px;
-    height: 48px;
+    width: 42px;
+    height: 42px;
   }
 
   .modal-card {
-    padding: 16px 14px 12px;
+    padding: 14px 13px 12px;
   }
 
-  .primary-btn {
+  .start-card .primary-btn {
     width: 100%;
   }
 }
 
-/* Mobil na šířku (nízký viewport, např. 844x390) */
+/* Mobil na šířku (např. 844x390) */
 @media (max-height: 500px) {
   #hud-top {
     top: calc(6px + var(--safe-top));
   }
 
+  .room-pill {
+    display: none;
+  }
+
   #alertBannerRow {
     top: calc(54px + var(--safe-top));
     flex-direction: row;
+    flex-wrap: wrap;
     justify-content: center;
   }
 
   #questPanel {
     top: calc(56px + var(--safe-top));
-    max-height: calc(100dvh - 135px);
+    max-height: calc(100dvh - 130px);
   }
 
   #hud-bottom {
@@ -955,12 +1055,17 @@ html, body {
 
   .char-card {
     min-height: 44px;
-    padding: 4px 10px 4px 6px;
+    padding: 4px 8px 4px 5px;
+    gap: 5px;
   }
 
   .char-card .portrait-canvas {
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
+  }
+
+  .char-name {
+    font-size: 12.5px;
   }
 
   .char-role {
@@ -968,22 +1073,22 @@ html, body {
   }
 
   #touchControls {
-    bottom: calc(14px + var(--safe-bottom));
+    bottom: calc(12px + var(--safe-bottom));
   }
 
   #joystickZone {
-    width: 92px;
-    height: 92px;
+    width: 90px;
+    height: 90px;
   }
 
   #joystickBase {
-    width: 82px;
-    height: 82px;
+    width: 80px;
+    height: 80px;
   }
 
   #joystickKnob {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
   }
 
   .touch-action-btn {
@@ -993,41 +1098,34 @@ html, body {
   }
 
   .modal-card {
-    padding: 12px 16px 10px;
+    padding: 10px 14px 10px;
   }
 
   .modal-card h1 {
-    font-size: 22px;
-    margin-bottom: 4px;
+    font-size: 20px;
+    margin-bottom: 5px;
   }
 
-  .subtitle {
-    font-size: 12.5px;
-    margin-bottom: 8px;
-  }
-
-  .cast-grid {
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-    margin-bottom: 8px;
+  .chapter-btn {
+    padding: 7px 9px;
   }
 
   .cast-item {
-    padding: 6px 5px;
+    padding: 5px 4px;
   }
 
   .cast-item .portrait-canvas {
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
   }
 
   .cast-item span {
-    font-size: 10.5px;
+    display: none;
   }
 
   .controls-preview {
-    padding: 6px 10px;
-    font-size: 11.5px;
+    padding: 5px 9px;
+    font-size: 11px;
   }
 
   .modal-sticky-footer {
@@ -1035,9 +1133,9 @@ html, body {
     margin-top: 6px;
   }
 
-  .primary-btn {
+  .primary-btn, .secondary-btn {
     min-height: 44px;
-    padding: 9px 22px;
-    font-size: 14.5px;
+    padding: 8px 16px;
+    font-size: 14px;
   }
 }

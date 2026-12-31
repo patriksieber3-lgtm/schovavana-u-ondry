@@ -723,11 +723,163 @@ window.CartoonArt = (() => {
     ctx.restore();
   }
 
+  function drawBurglar(ctx, burglar, time) {
+    const { x, y, vx, vy, boss, stunnedTimer, fleeing, carryingCat, name } = burglar;
+    const moving = Math.hypot(vx || 0, vy || 0) > 6;
+    const bob = moving ? Math.abs(Math.sin(time * 12)) * 3.5 : Math.sin(time * 3 + x) * 1.1;
+    const legSwing = moving ? Math.sin(time * 12) * 6 : 0;
+    const scale = boss ? 1.16 : 1.0;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    // Červená výstražná aura, pokud nese kočku
+    if (carryingCat) {
+      const pulse = 1 + Math.sin(time * 10) * 0.12;
+      ctx.save();
+      ctx.scale(pulse, pulse * 0.62);
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 32, 26, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Stín
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath();
+    ctx.ellipse(0, 22, 15, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(0, -bob);
+
+    // Nohy a kalhoty
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(-8, 10 + legSwing * 0.45, 6, 11);
+    ctx.fillRect(2, 10 - legSwing * 0.45, 6, 11);
+    ctx.fillStyle = '#030712';
+    ctx.fillRect(-9, 19.5 + legSwing * 0.45, 7.5, 3.5);
+    ctx.fillRect(1.5, 19.5 - legSwing * 0.45, 7.5, 3.5);
+
+    // Pruhované zlodějské triko
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(-12, -6, 24, 17, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = boss ? '#7f1d1d' : '#111827';
+    ctx.fillRect(-11, -3, 22, 3);
+    ctx.fillRect(-11, 3, 22, 3);
+    ctx.fillRect(-11, 8, 22, 2.5);
+
+    // Pytel / košík na zádech nebo v ruce
+    ctx.fillStyle = carryingCat ? '#fb923c' : '#a16207';
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(14, 2, 7.5, 9, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Hlava
+    ctx.save();
+    ctx.translate(0, -16);
+    ctx.fillStyle = '#f0c4a0';
+    ctx.strokeStyle = '#1f1612';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, -3, 13, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Černá čepice (kulich)
+    ctx.fillStyle = boss ? '#991b1b' : '#111827';
+    ctx.beginPath();
+    ctx.arc(0, -8, 13.5, Math.PI, Math.PI * 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(-13.5, -10, 27, 4);
+
+    // Škraboška přes oči
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.roundRect(-11.5, -7, 23, 6.5, 3);
+    ctx.fill();
+
+    // Oči ve škrabošce
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(-4.5, -3.7, 2.3, 0, Math.PI * 2);
+    ctx.arc(4.5, -3.7, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.beginPath();
+    ctx.arc(-4.2, -3.7, 1.1, 0, Math.PI * 2);
+    ctx.arc(4.8, -3.7, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Šibalský nebo vyděšený výraz
+    ctx.strokeStyle = '#4a231c';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    if (fleeing || stunnedTimer > 0) {
+      ctx.arc(0, 5.5, 3.2, 0, Math.PI * 2);
+    } else {
+      ctx.moveTo(-4, 4.5);
+      ctx.quadraticCurveTo(0, 7.5, 4.5, 4);
+    }
+    ctx.stroke();
+
+    // Kroužící hvězdičky při mediaci / omráčení
+    if (stunnedTimer > 0) {
+      ctx.fillStyle = '#fde047';
+      for (let i = 0; i < 3; i++) {
+        const a = time * 5 + (i * Math.PI * 2) / 3;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * 14, -18 + Math.sin(a) * 4, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    ctx.restore();
+
+    // Popisek nad / pod zlodějem
+    ctx.save();
+    ctx.font = '700 11.5px "Segoe UI", sans-serif';
+    const tag = stunnedTimer > 0
+      ? `⚖️ Poučen (${Math.ceil(stunnedTimer)}s)`
+      : fleeing
+        ? '🏃 Prchá!'
+        : carryingCat
+          ? '🚨 Nese kočku!'
+          : name || 'Zloděj';
+    const tw = ctx.measureText(tag).width + 12;
+    ctx.fillStyle = carryingCat
+      ? 'rgba(220, 38, 38, 0.94)'
+      : stunnedTimer > 0
+        ? 'rgba(139, 92, 246, 0.92)'
+        : 'rgba(15, 23, 42, 0.85)';
+    ctx.beginPath();
+    ctx.roundRect(x - tw / 2, y + 26, tw, 18, 8);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tag, x, y + 35);
+    ctx.restore();
+  }
+
   return {
     drawCharacter,
     drawPortrait,
     drawCat,
     drawSheep,
     drawClutter,
+    drawBurglar,
   };
 })();

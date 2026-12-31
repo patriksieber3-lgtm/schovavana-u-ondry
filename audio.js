@@ -69,6 +69,10 @@ window.SoundFX = (() => {
       tone(680, 0.14, 'sine', 0.06, 860);
       tone(840, 0.2, 'sine', 0.055, 520, 0.12);
     },
+    catPurr() {
+      tone(480, 0.1, 'sine', 0.05, 620);
+      tone(620, 0.14, 'triangle', 0.055, 780, 0.09);
+    },
     baa() {
       tone(290, 0.09, 'sawtooth', 0.04, 330);
       tone(320, 0.11, 'sawtooth', 0.04, 260, 0.09);
@@ -87,6 +91,24 @@ window.SoundFX = (() => {
       tone(587, 0.09, 'sine', 0.07, 880);
       tone(880, 0.16, 'sine', 0.07, 1175, 0.08);
     },
+    hammer() {
+      tone(190, 0.08, 'square', 0.06, 95);
+      tone(220, 0.08, 'square', 0.06, 110, 0.11);
+      tone(260, 0.1, 'square', 0.06, 130, 0.22);
+    },
+    bonk() {
+      tone(360, 0.1, 'triangle', 0.08, 120);
+      tone(540, 0.12, 'sine', 0.06, 260, 0.07);
+    },
+    burglarAlert() {
+      tone(660, 0.12, 'sawtooth', 0.055, 520);
+      tone(660, 0.12, 'sawtooth', 0.055, 520, 0.16);
+    },
+    siren() {
+      tone(520, 0.22, 'sawtooth', 0.05, 880);
+      tone(880, 0.22, 'sawtooth', 0.05, 520, 0.22);
+      tone(520, 0.22, 'sawtooth', 0.05, 880, 0.44);
+    },
     switchClick() {
       tone(240, 0.05, 'square', 0.05, 120);
       tone(520, 0.08, 'triangle', 0.05, 700, 0.06);
@@ -98,6 +120,11 @@ window.SoundFX = (() => {
     },
     error() {
       tone(220, 0.14, 'sawtooth', 0.05, 150);
+    },
+    defeat() {
+      tone(392, 0.2, 'sawtooth', 0.06, 330);
+      tone(330, 0.22, 'sawtooth', 0.06, 262, 0.22);
+      tone(262, 0.36, 'sawtooth', 0.06, 196, 0.46);
     },
     victory() {
       const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
